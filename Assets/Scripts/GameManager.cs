@@ -1,17 +1,16 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.Playables;
 using UnityEngine.UI;
 
-// Runs the week: title > cards > week review > let go (if over budget) > peel reward > end.
+// Runs one school day: title > cards > money review > let go (if over budget) > peel reward > end.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    private const int Budget = 50;
+    private const int DailyBudget = 10;
+    private const int FirstCard = 200;
 
     [Header("Parts")]
     [SerializeField] private CardDeck deck;
@@ -22,28 +21,23 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject titlePanel, gamePanel, reviewPanel, letGoPanel, rewardPanel, endPanel;
 
     [Header("Stat bars")]
-    [SerializeField] private Image moodFill, moneyFill, healthFill;
-    [SerializeField] private TMP_Text moodText, moneyText, healthText, endText;
+    [SerializeField] private Image moodFill, moneyFill;
+    [SerializeField] private TMP_Text moodText, moneyText, endText;
 
-    [Header("Animation")]
-    [SerializeField] private PlayableDirector swipeDirector, peelDirector;
-    [SerializeField] private PlayableAsset swipeLeft, swipeRight;
-    [SerializeField] private CinemachineImpulseSource screenShake;
+    [Header("Peel reward")]
+    [SerializeField] private RectTransform peelSticker;
+    [SerializeField] private GameObject rewardNext;
 
     private Player player;
-    private List<CardData> cards;
-    private int cardIndex;
-    private bool pickedRight;
+    private CardData currentCard;
+    private bool loaded;
     private string runId;
     private int runNumber;
-    private bool usedShield;
-    private List<string> choices = new List<string>(); // e.g. "sick:L"
     private List<Spend> spends = new List<Spend>();
 
     private void Awake()
     {
         Instance = this;
-        swipeDirector.stopped += OnSwipeFinished; // when the swipe Timeline ends, show the next card
     }
 
     private void Start()
@@ -52,25 +46,22 @@ public class GameManager : MonoBehaviour
     }
 
     // Start and Try again buttons.
-    public void StartWeek()
+    public void StartDay()
     {
-        StartCoroutine(BeginWeek());
+        StartCoroutine(BeginDay());
     }
 
-    private IEnumerator BeginWeek()
+    private IEnumerator BeginDay()
     {
-        if (cards == null)
+        if (!loaded)
         {
             yield return deck.LoadCards();
-            cards = deck.GetCards();
+            loaded = true;
         }
 
         player = new Player();
         runNumber++;
         runId = System.Guid.NewGuid().ToString();
-        cardIndex = -1;
-        usedShield = false;
-        choices.Clear();
         spends.Clear();
 
         MetricEvent start = NewMetric("run_start");
@@ -79,89 +70,66 @@ public class GameManager : MonoBehaviour
 
         ShowPanel(gamePanel);
         ShowStats();
-        NextCard();
+        ShowCard(FirstCard);
     }
 
-    private void NextCard()
+    private void ShowCard(int id)
     {
-        cardIndex++;
-
-        // Skip a card that only follows a certain choice, e.g. "Got worse" only after home meds.
-        while (cardIndex < cards.Count && cards[cardIndex].onlyAfter != "" && !choices.Contains(cards[cardIndex].onlyAfter))
-        {
-            cardIndex++;
-        }
-
-        if (cardIndex >= cards.Count || player.HasStatAtZero())
-        {
-            EndWeek();
-            return;
-        }
-
-        card.Show(cards[cardIndex]);
-        if (cards[cardIndex].onlyAfter != "") screenShake.GenerateImpulse(); // the What If card lands hard
+        currentCard = deck.GetCard(id);
+        card.Show(currentCard);
     }
 
-    // Called by Card. Plays the swipe Timeline; its Signal calls ApplyChoice.
-    public void ChooseCard(bool right)
+    // Called by Card as soon as the player swipes.
+    public void ApplyChoice(bool right)
     {
-        pickedRight = right;
-        swipeDirector.playableAsset = right ? swipeRight : swipeLeft;
-        swipeDirector.Play();
-    }
-
-    // Called by the "ApplyChoice" Signal on the swipe Timelines.
-    public void ApplyChoice()
-    {
-        CardData c = cards[cardIndex];
-        int money = pickedRight ? c.rightMoney : c.leftMoney;
-
-        // A Streak Shield takes money out of savings first.
-        if (pickedRight && c.withdraw > 0)
-        {
-            player.AddMoney(c.withdraw);
-            usedShield = true;
-        }
-
+        int money = right ? currentCard.rightMoney : currentCard.leftMoney;
+        int mood = right ? currentCard.rightMood : currentCard.leftMood;
         player.AddMoney(money);
-        player.AddMood(pickedRight ? c.rightMood : c.leftMood);
-        player.AddHealth(pickedRight ? c.rightHealth : c.leftHealth);
-        choices.Add(c.id + (pickedRight ? ":R" : ":L"));
+        player.AddMood(mood);
+        ShowStats();
 
-        // Remember what was bought for the pie and the let go screen (free items too).
-        if (money < 0 || pickedRight)
+        // Remember what was bought, for the pie and the let go screen.
+        if (money < 0)
         {
             Spend s = new Spend();
-            s.name = c.itemName;
-            s.icon = c.icon;
-            s.category = c.category;
+            s.name = right ? currentCard.rightText : currentCard.leftText;
+            s.icon = currentCard.icon;
+            s.category = currentCard.category;
             s.amount = -money;
             spends.Add(s);
         }
 
-        ShowStats();
-
         MetricEvent e = NewMetric("choice");
-        e.cardId = c.id;
-        e.choice = pickedRight ? "right" : "left";
-        e.category = money < 0 ? c.category : "";
-        e.amount = -money;
+        e.cardId = currentCard.cardID.ToString();
+        e.choice = right ? "right" : "left";
+        e.category = money < 0 ? currentCard.category : "";
+        e.amount = money < 0 ? -money : 0;
         MetricsSender.Instance.Send(e);
     }
 
-    private void OnSwipeFinished(PlayableDirector director)
+    // Called by Card when it has flown off screen.
+    public void CardFinished(bool right)
     {
-        NextCard();
+        int next = deck.GetNextCardID(currentCard.cardID, right);
+
+        if (next == -1 || player.IsOut())
+        {
+            ShowPanel(reviewPanel);
+            review.PlayPie(spends);
+        }
+        else
+        {
+            ShowCard(next);
+        }
     }
 
-    // While dragging: the bars show what the choice would do.
+    // While dragging, the bars show what the choice would do.
     public void PreviewChoice(bool right)
     {
-        CardData c = cards[cardIndex];
-        int money = right ? c.rightMoney + c.withdraw : c.leftMoney;
-        moodFill.fillAmount = (player.GetMood() + (right ? c.rightMood : c.leftMood)) / 100f;
-        moneyFill.fillAmount = (player.GetMoney() + money) / (float)Budget;
-        healthFill.fillAmount = (player.GetHealth() + (right ? c.rightHealth : c.leftHealth)) / 100f;
+        int money = right ? currentCard.rightMoney : currentCard.leftMoney;
+        int mood = right ? currentCard.rightMood : currentCard.leftMood;
+        moneyFill.fillAmount = (player.GetMoney() + money) / 50f;
+        moodFill.fillAmount = (player.GetMood() + mood) / 100f;
     }
 
     public void CancelPreview()
@@ -171,32 +139,21 @@ public class GameManager : MonoBehaviour
 
     private void ShowStats()
     {
+        moneyFill.fillAmount = player.GetMoney() / 50f;
         moodFill.fillAmount = player.GetMood() / 100f;
-        moneyFill.fillAmount = player.GetMoney() / (float)Budget;
-        healthFill.fillAmount = player.GetHealth() / 100f;
-        moodText.text = "MOOD " + player.GetMood();
         moneyText.text = "MONEY $" + player.GetMoney();
-        healthText.text = "HEALTH " + player.GetHealth();
+        moodText.text = "MOOD " + player.GetMood();
     }
 
-    // ---------- End of the week ----------
-
-    private void EndWeek()
-    {
-        ShowPanel(reviewPanel);
-        review.PlayPie(spends);
-    }
+    // ---------- After the last card ----------
 
     // Next button on the pie.
     public void AfterReview()
     {
-        int spent = 0;
-        for (int i = 0; i < spends.Count; i++) spent += spends[i].amount;
-
-        if (spent > Budget)
+        if (review.GetTotal() > DailyBudget)
         {
             ShowPanel(letGoPanel);
-            review.ShowLetGo(Budget);
+            review.ShowLetGo(DailyBudget);
         }
         else
         {
@@ -204,41 +161,55 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Next button on the let go screen. A stat at 0 means no Shield: straight to the end.
+    // Next button on the let go screen. No Shield if a stat ran out.
     public void ShowReward()
     {
-        if (player.HasStatAtZero())
+        if (player.IsOut())
         {
             ShowEndScreen();
             return;
         }
         ShowPanel(rewardPanel);
-        peelDirector.time = 0;
-        peelDirector.Evaluate(); // puts the PEEL! sticker back on
+        peelSticker.anchoredPosition = Vector2.zero;
+        peelSticker.localRotation = Quaternion.identity;
+        rewardNext.SetActive(false);
     }
 
     // Button on the PEEL! sticker.
     public void Peel()
     {
-        peelDirector.Play();
+        StartCoroutine(PeelAway());
+    }
+
+    // The sticker slides up and right while it tilts, then the Next button shows.
+    private IEnumerator PeelAway()
+    {
+        float t = 0;
+        while (t < 1)
+        {
+            t += Time.deltaTime * 2;
+            peelSticker.anchoredPosition = Vector2.Lerp(Vector2.zero, new Vector2(1300, 900), t);
+            peelSticker.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0, -60, t));
+            yield return null;
+        }
+        rewardNext.SetActive(true);
     }
 
     // Next button on the reward.
     public void ShowEndScreen()
     {
         ShowPanel(endPanel);
-        if (player.HasStatAtZero()) endText.text = "A stat hit 0. Which choice could you change?";
-        else endText.text = "You made it to Sunday with $" + player.GetMoney() + " left.";
+        if (player.IsOut()) endText.text = "You ran out. Which choice could you change?";
+        else endText.text = "Day done! You have $" + player.GetMoney() + " left for the week.";
 
         MetricEvent end = NewMetric("run_end");
-        end.usedShield = usedShield;
+        end.usedShield = !player.IsOut();
         end.itemsLetGo = review.GetItemsLetGo();
         MetricsSender.Instance.Send(end);
     }
 
     // ---------- Helpers ----------
 
-    // A new metric with the fields every event shares.
     private MetricEvent NewMetric(string eventType)
     {
         MetricEvent e = new MetricEvent();

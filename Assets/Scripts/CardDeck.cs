@@ -1,80 +1,119 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// One row of the card sheet.
-public struct CardData
+// One card. Same columns as the Google Sheet.
+// cardType: 0 = event card (any swipe continues), 1 = choice card.
+// Right swipe = true choice, left swipe = false choice.
+[System.Serializable]
+public class CardData
 {
-    public string id, day, category, title, text, leftText, rightText, icon, itemName, onlyAfter;
-    public int leftMoney, leftMood, leftHealth, rightMoney, rightMood, rightHealth, withdraw;
-    public bool isWant;
+    public int cardID;
+    public string cardName;
+    public int cardType;
+    public string time;
+    public string category;
+    public string icon;
+    public string cardDescription;
+    public string rightText;
+    public int rightMood;
+    public int rightMoney;
+    public string leftText;
+    public int leftMood;
+    public int leftMoney;
 }
 
-// Loads the cards from the published Google Sheet (CSV).
-// If there is no link or no internet, it uses Resources/cards.csv instead.
+// JsonUtility can't read a list on its own, so the cards sit inside this class.
+[System.Serializable]
+public class CardList
+{
+    public CardData[] cards;
+}
+
+// Holds the cards and decides which card comes next.
 public class CardDeck : MonoBehaviour
 {
-    [SerializeField] private string sheetUrl = ""; // Google Sheet > File > Share > Publish to web > CSV
+    // The Google Sheet as CSV. Change a mood or money number there and press Play.
+    [SerializeField] private string sheetUrl = "https://docs.google.com/spreadsheets/d/1NLg818hQQd9OpDek1-K8_-wDftCvfEkDKnMUrbj2CNk/export?format=csv";
 
-    private List<CardData> cards = new List<CardData>();
+    private CardData[] cards;
 
-    public List<CardData> GetCards() { return cards; }
-
+    // 1. Read the cards from Resources/cards.json.
+    // 2. Download the Google Sheet and use its mood and money numbers for any card it has.
     public IEnumerator LoadCards()
     {
-        string csv = "";
-
-        if (sheetUrl != "")
+        TextAsset file = Resources.Load<TextAsset>("cards");
+        if (file == null)
         {
-            UnityWebRequest request = UnityWebRequest.Get(sheetUrl);
+            Debug.LogError("Resources/cards.json is missing");
+            yield break;
+        }
+        cards = JsonUtility.FromJson<CardList>(file.text).cards;
+
+        using (UnityWebRequest request = UnityWebRequest.Get(sheetUrl))
+        {
             request.timeout = 5;
             yield return request.SendWebRequest();
 
-            if (request.result == UnityWebRequest.Result.Success)
+            if (request.result != UnityWebRequest.Result.Success)
             {
-                csv = request.downloadHandler.text;
-                Debug.Log("Cards loaded from the Google Sheet");
+                Debug.LogWarning("Google Sheet not reached, using cards.json only: " + request.error);
+                yield break;
             }
-            else
+
+            // Sheet columns: cardID, cardName, cardType, cardDescription, cardChoiceT, statMood, statMoney, cardChoiceF, statMood, statMoney
+            // (keep commas out of the description, or the columns shift)
+            string[] lines = request.downloadHandler.text.Split('\n');
+            for (int i = 2; i < lines.Length; i++)   // skip the 2 header rows
             {
-                Debug.LogWarning("Google Sheet failed, using the local CSV: " + request.error);
+                string[] cell = lines[i].Trim().Split(',');
+                int id;
+                if (cell.Length < 10 || !int.TryParse(cell[0], out id)) continue;
+
+                CardData card = GetCard(id);
+                if (card == null) continue;
+                int.TryParse(cell[5], out card.rightMood);
+                int.TryParse(cell[6], out card.rightMoney);
+                int.TryParse(cell[8], out card.leftMood);
+                int.TryParse(cell[9], out card.leftMoney);
+                Debug.Log("Google Sheet updated card " + id);
             }
         }
+    }
 
-        if (csv == "")
+    public CardData GetCard(int id)
+    {
+        for (int i = 0; i < cards.Length; i++)
         {
-            csv = Resources.Load<TextAsset>("cards").text;
+            if (cards[i].cardID == id) return cards[i];
         }
+        return null;
+    }
 
-        // One line per card, skip the header. Card text must not contain commas.
-        cards.Clear();
-        string[] lines = csv.Split('\n');
-        for (int i = 1; i < lines.Length; i++)
-        {
-            string[] c = lines[i].Trim().Split(',');
-            if (c.Length < 18) continue;
+    // The scripted school day. right = true when the player swiped right.
+    public int GetNextCardID(int id, bool right)
+    {
+        // Morning and recess: everyone gets these in order.
+        if (id == 200) return 201;
+        else if (id == 201) return 202;
+        else if (id == 202) return 203;
+        else if (id == 203) return 204;
 
-            CardData card = new CardData();
-            card.id = c[0];
-            card.day = c[1];
-            card.category = c[2];
-            card.title = c[3];
-            card.text = c[4];
-            card.leftText = c[5];
-            card.rightText = c[6];
-            card.leftMoney = int.Parse(c[7]);
-            card.leftMood = int.Parse(c[8]);
-            card.leftHealth = int.Parse(c[9]);
-            card.rightMoney = int.Parse(c[10]);
-            card.rightMood = int.Parse(c[11]);
-            card.rightHealth = int.Parse(c[12]);
-            card.isWant = c[13] == "yes";
-            card.icon = c[14];
-            card.itemName = c[15];
-            card.withdraw = int.Parse(c[16]);
-            card.onlyAfter = c[17];
-            cards.Add(card);
-        }
+        // After school: McDonald's with friends, or go home.
+        else if (id == 204 && right) return 210;
+        else if (id == 204 && !right) return 220;
+
+        // Branch 1: McDonald's > arcade > bubble tea
+        else if (id == 210) return 211;
+        else if (id == 211) return 299;
+
+        // Branch 2: home > fever > (home meds: got worse) > clinic
+        else if (id == 220) return 221;
+        else if (id == 221 && right) return 223;
+        else if (id == 221 && !right) return 222;
+        else if (id == 222) return 223;
+        else if (id == 223) return 299;
+
+        return -1; // -1 = the day is over
     }
 }

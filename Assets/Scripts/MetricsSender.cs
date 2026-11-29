@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 public class MetricEvent
 {
     public string playerId;    // same for this computer every time (saved in PlayerPrefs)
-    public string runId;       // new for every week played
+    public string runId;       // new for every day played
     public string eventType;   // "run_start", "choice" or "run_end"
     public bool isRetry;       // run_start: is this a Try again?
     public string cardId;      // choice: which card

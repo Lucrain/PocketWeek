@@ -1,7 +1,0 @@
-Id,Day,Category,Title,Text,LeftText,RightText,LeftMoney,LeftMood,LeftHealth,RightMoney,RightMood,RightHealth,IsWant,Icon,ItemName,Withdraw,OnlyAfter
-lunch,Monday,Food & Drinks,FAS LUNCH,The canteen lunch is covered by FAS today.,Skip it,Eat lunch,0,0,-2,0,0,2,no,bowl,FAS lunch,0,
-tea,Tuesday,Food & Drinks,BUBBLE TEA RUN,Friends are heading out for bubble tea after school.,Skip,Go along,0,-1,0,-4,2,0,yes,tea,Bubble tea,0,
-data,Wednesday,Phone & Bills,DATA RAN OUT,Your mobile data just ran out.,Use school Wi-Fi,Top up,0,-1,0,-10,0,0,no,phone,Data top-up,0,
-kbbq,Thursday,Food & Drinks,BIRTHDAY KBBQ,Your friends are trying the new KBBQ place for a birthday. Coming?,Skip & send wishes,Join them,0,2,0,-25,3,0,yes,grill,KBBQ dinner,0,
-sick,Friday,Health,FEELING SICK,You wake up with a fever.,Home meds,Polyclinic,-3,0,0,-8,0,3,no,pill,Medicine,0,
-worse,Saturday,Health,YOU GOT WORSE,The clinic visit costs $30.,Tough it out,Use Streak Shield,0,-2,-20,-30,-2,0,no,clinic,Clinic visit,25,sick:L

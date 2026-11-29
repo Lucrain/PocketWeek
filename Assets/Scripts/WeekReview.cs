@@ -1,11 +1,11 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Playables;
 using UnityEngine.UI;
 
-// One thing bought this week, e.g. KBBQ dinner, $25.
+// One thing bought today, e.g. "Join them $6", Food & Drinks.
 public struct Spend
 {
     public string name, icon, category;
@@ -13,20 +13,20 @@ public struct Spend
 }
 
 // The two screens after the last card:
-// 1. The pie ("Your week in money"), built up by Signals on its Timeline.
-// 2. The let go screen: drag items into the bin until you are back under budget.
+// 1. The pie ("Your day in money"): each category shoots in and every slice re-divides.
+// 2. Let go: drag items into the bin until you are back under budget.
 public class WeekReview : MonoBehaviour
 {
-    public static readonly string[] Categories = { "Food & Drinks", "Phone & Bills", "Health" };
+    public static readonly string[] Categories = { "Food & Drinks", "Transport", "Entertainment & Social", "Health" };
 
     [Header("Pie (one of each per category)")]
     [SerializeField] private Image[] slices;
     [SerializeField] private Image[] tabs;
     [SerializeField] private GameObject[] labels;
     [SerializeField] private TMP_Text[] labelAmounts;
-    [SerializeField] private GameObject totalBadge;
+    [SerializeField] private GameObject totalBadge, pieNext;
     [SerializeField] private TMP_Text totalText;
-    [SerializeField] private PlayableDirector pieDirector;
+    [SerializeField] private float secondsPerSlice = 0.3f;
 
     [Header("Let go")]
     [SerializeField] private Image[] categoryRows;
@@ -43,16 +43,20 @@ public class WeekReview : MonoBehaviour
     [SerializeField] private GameObject budgetBack, letGoNext;
 
     private List<Spend> spends;
-    private int[] categoryTotals = new int[3];
-    private int slicesShown;
+    private int[] categoryTotals = new int[4];
     private int budget;
     private int openCategory;
+    private int itemsLetGo;
     private int[] rowSpend = new int[4];        // which spend each item row shows
     private Vector2[] rowStart = new Vector2[4];
     private int dragging = -1;                   // the row being dragged, -1 = none
-    private int itemsLetGo;
 
     public int GetItemsLetGo() { return itemsLetGo; }
+
+    public int GetTotal()
+    {
+        return categoryTotals[0] + categoryTotals[1] + categoryTotals[2] + categoryTotals[3];
+    }
 
     private void Awake()
     {
@@ -61,52 +65,54 @@ public class WeekReview : MonoBehaviour
 
     // ---------- Pie ----------
 
-    public void PlayPie(List<Spend> weekSpends)
+    public void PlayPie(List<Spend> daySpends)
     {
-        spends = weekSpends;
+        spends = daySpends;
         itemsLetGo = 0;
         CountCategories();
-        for (int c = 0; c < 3; c++)
+
+        for (int c = 0; c < Categories.Length; c++)
         {
             slices[c].enabled = false;
             tabs[c].enabled = false;
             labels[c].SetActive(false);
         }
         totalBadge.SetActive(false);
-        slicesShown = 0;
-        pieDirector.Play();
+        pieNext.SetActive(false);
+        StartCoroutine(BuildPie());
     }
 
-    // Called by the "AddSlice" Signal: the next category shoots in and every slice re-divides.
-    public void AddSlice()
+    // Adds one category at a time, then shows the total, labels and Next together.
+    private IEnumerator BuildPie()
     {
-        while (slicesShown < 3 && categoryTotals[slicesShown] == 0) slicesShown++; // skip empty ones
-        if (slicesShown < 3) slicesShown++;
-        DrawPie();
-    }
+        for (int shown = 1; shown <= Categories.Length; shown++)
+        {
+            if (categoryTotals[shown - 1] == 0) continue;
+            DrawPie(shown);
+            yield return new WaitForSeconds(secondsPerSlice);
+        }
 
-    // Called by the "ShowTotal" Signal: everything else appears at once.
-    public void ShowTotal()
-    {
-        slicesShown = 3;
-        DrawPie();
+        DrawPie(Categories.Length);
         totalBadge.SetActive(true);
-        totalText.text = "$" + (categoryTotals[0] + categoryTotals[1] + categoryTotals[2]);
-        for (int c = 0; c < 3; c++)
+        totalText.text = "$" + GetTotal();
+        for (int c = 0; c < Categories.Length; c++)
         {
             labels[c].SetActive(categoryTotals[c] > 0);
             labelAmounts[c].text = "$" + categoryTotals[c];
         }
+        pieNext.SetActive(true);
     }
 
-    // Each slice is a Filled Radial 360 image. Its size is its share of the running total.
-    private void DrawPie()
+    // Draws the first "shown" categories. Each slice is a Filled Radial 360 image
+    // sized by its share of the running total, starting where the last one ended.
+    private void DrawPie(int shown)
     {
         int runningTotal = 0;
-        for (int c = 0; c < slicesShown; c++) runningTotal += categoryTotals[c];
+        for (int c = 0; c < shown; c++) runningTotal += categoryTotals[c];
+        if (runningTotal == 0) return;
 
         float angle = 0;
-        for (int c = 0; c < slicesShown; c++)
+        for (int c = 0; c < shown; c++)
         {
             if (categoryTotals[c] == 0) continue;
             float share = (float)categoryTotals[c] / runningTotal;
@@ -122,7 +128,7 @@ public class WeekReview : MonoBehaviour
 
     private void CountCategories()
     {
-        for (int c = 0; c < 3; c++) categoryTotals[c] = 0;
+        for (int c = 0; c < Categories.Length; c++) categoryTotals[c] = 0;
         for (int i = 0; i < spends.Count; i++)
         {
             int c = System.Array.IndexOf(Categories, spends[i].category);
@@ -132,34 +138,30 @@ public class WeekReview : MonoBehaviour
 
     // ---------- Let go ----------
 
-    public void ShowLetGo(int weekBudget)
+    public void ShowLetGo(int dayBudget)
     {
-        budget = weekBudget;
+        budget = dayBudget;
         openCategory = -1;
         itemsPanel.SetActive(false);
-        budgetBack.SetActive(false);
-        letGoNext.SetActive(false);
         RefreshLetGo();
     }
 
-    // Called by a category row's button (0 = Food & Drinks, 1 = Phone & Bills, 2 = Health).
+    // Called by a category row's button (index into Categories).
     public void ShowCategory(int c)
     {
         openCategory = c;
         itemsPanel.SetActive(true);
-        panelHeader.text = Categories[c].ToUpper() + " · THIS WEEK";
+        panelHeader.text = Categories[c].ToUpper() + " · TODAY";
 
         int row = 0;
-        for (int i = 0; i < spends.Count; i++)
+        for (int i = 0; i < spends.Count && row < itemRows.Length; i++)
         {
-            if (spends[i].category != Categories[c] || row >= itemRows.Length) continue;
+            if (spends[i].category != Categories[c]) continue;
             rowSpend[row] = i;
             itemNames[row].text = spends[i].name;
-            itemAmounts[row].text = spends[i].amount == 0 ? "FREE" : "$" + spends[i].amount;
-            for (int k = 0; k < icons.Length; k++)
-            {
-                if (icons[k].name == "Item_" + spends[i].icon) itemIcons[row].sprite = icons[k];
-            }
+            itemAmounts[row].text = "$" + spends[i].amount;
+            itemIcons[row].sprite = FindIcon(spends[i].icon);
+            itemIcons[row].enabled = itemIcons[row].sprite != null;
             row++;
         }
         for (int r = 0; r < itemRows.Length; r++)
@@ -170,26 +172,35 @@ public class WeekReview : MonoBehaviour
         RefreshLetGo();
     }
 
+    // Removes the item on row r, then rebuilds the rows without it.
+    public void LetGoOfRow(int r)
+    {
+        spends.RemoveAt(rowSpend[r]);
+        itemsLetGo++;
+        ShowCategory(openCategory);
+    }
+
     private void RefreshLetGo()
     {
         CountCategories();
-        int total = categoryTotals[0] + categoryTotals[1] + categoryTotals[2];
-        for (int c = 0; c < 3; c++)
+        for (int c = 0; c < Categories.Length; c++)
         {
+            categoryRows[c].gameObject.SetActive(categoryTotals[c] > 0);
             categoryAmounts[c].text = "$" + categoryTotals[c];
             categoryRows[c].sprite = c == openCategory ? rowOpen : rowClosed;
         }
 
-        letGoTotal.text = "$" + total;
-        letGoTotal.color = total > budget ? new Color(0.91f, 0.19f, 0.42f) : new Color(0.05f, 0.55f, 0.36f); // pink or green
-        budgetBack.SetActive(total <= budget);
-        letGoNext.SetActive(total <= budget);
+        bool underBudget = GetTotal() <= budget;
+        letGoTotal.text = "$" + GetTotal();
+        letGoTotal.color = underBudget ? new Color(0.05f, 0.55f, 0.36f) : new Color(0.91f, 0.19f, 0.42f); // green or pink
+        budgetBack.SetActive(underBudget);
+        letGoNext.SetActive(underBudget);
     }
 
     // Drag an item row with the mouse. Drop it on the bin to let it go.
     private void Update()
     {
-        if (!itemsPanel.activeInHierarchy || Mouse.current == null) return;
+        if (itemsPanel == null || !itemsPanel.activeInHierarchy || Mouse.current == null) return;
         Vector2 mouse = Mouse.current.position.ReadValue();
 
         if (Mouse.current.leftButton.wasPressedThisFrame)
@@ -209,23 +220,18 @@ public class WeekReview : MonoBehaviour
         }
         else
         {
-            if (RectTransformUtility.RectangleContainsScreenPoint(bin, mouse, Camera.main))
-            {
-                LetGoOfRow(dragging);
-            }
-            else
-            {
-                itemRows[dragging].anchoredPosition = rowStart[dragging];
-            }
+            if (RectTransformUtility.RectangleContainsScreenPoint(bin, mouse, Camera.main)) LetGoOfRow(dragging);
+            else itemRows[dragging].anchoredPosition = rowStart[dragging];
             dragging = -1;
         }
     }
 
-    // Removes the item on row r, then rebuilds the rows without it.
-    public void LetGoOfRow(int r)
+    private Sprite FindIcon(string iconName)
     {
-        spends.RemoveAt(rowSpend[r]);
-        itemsLetGo++;
-        ShowCategory(openCategory);
+        for (int k = 0; k < icons.Length; k++)
+        {
+            if (icons[k].name == "Item_" + iconName) return icons[k];
+        }
+        return null;
     }
 }

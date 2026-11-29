@@ -1,0 +1,14 @@
+int NOT NULL,varchar(255),enum,varchar(255),bool,int,int,bool,int,int
+cardID,cardName,cardType,cardDescription,cardChoiceT,statMood,statMoney,cardChoiceF,statMood,statMoney
+200,NEW WEEK,0,You budgeted $50 for the week. That's $10 a day.,TRUE,0,0,FALSE,0,0
+201,GETTING TO SCHOOL,1,School is 5km away and the weather is nice.,TRUE,0,-1,FALSE,3,0
+202,SEAWEED SHAKER FRIES,0,Your friends: McDonald's after school? The new seaweed shaker fries are out!,TRUE,0,0,FALSE,0,0
+203,RECESS,1,The bell rings. What should you eat today?,TRUE,3,-5,FALSE,1,-3
+204,AFTER SCHOOL,1,Classes are over. Your friends ask if you're joining them for McDonald's.,TRUE,3,-6,FALSE,-1,0
+210,ARCADE,1,After McDonald's your friends want to play at the arcade.,TRUE,3,-2,FALSE,2,-2
+211,BUBBLE TEA DEAL,1,Bubble tea is cheaper if you buy 2. Your friends want to share.,TRUE,3,-4,FALSE,-1,0
+220,HOME TIME,1,You tell your friends you'll join another day. What now?,TRUE,-1,3,FALSE,3,0
+221,FEELING FEVERISH,1,You check your temperature: 37.9 degrees.,TRUE,0,0,FALSE,0,-3
+222,GOT WORSE,0,You told your parents and rested but you feel worse. You need the doctor too.,TRUE,-2,0,FALSE,-2,0
+223,AT THE CLINIC,1,The doctor asks if you have a CHAS card.,TRUE,1,-5,FALSE,-2,-30
+299,END OF THE DAY,0,Let's see where your money went today.,TRUE,0,0,FALSE,0,0
