@@ -13,8 +13,10 @@ public class WeekReview : MonoBehaviour
     // Each slice is an Image set to Filled, Radial 360, starting at the top, clockwise.
     [SerializeField] private Image[] slices;
     [SerializeField] private TMP_Text totalText;
-    [SerializeField] private TMP_Text legendText;
+    [SerializeField] private TMP_Text[] labels;           // one label per category, same order as slices
     [SerializeField] private PlayableDirector director;
+    [SerializeField] private float tabDistance = 14f;     // how far each slice sticks out from the centre
+    [SerializeField] private float labelDistance = 440f;  // how far each label sits from the centre
 
     private List<int> categoryIndexes = new List<int>(); // which categories were spent on
     private List<int> amounts = new List<int>();         // how much, same order
@@ -43,9 +45,9 @@ public class WeekReview : MonoBehaviour
         for (int i = 0; i < slices.Length; i++)
         {
             slices[i].enabled = false;
+            labels[i].text = "";
         }
         totalText.text = "";
-        legendText.text = "";
 
         director.Play();
     }
@@ -74,12 +76,19 @@ public class WeekReview : MonoBehaviour
 
         totalText.text = "$" + runningTotal;
 
-        string legend = "";
+        // Put each category's name and amount beside its own slice.
+        float startAngle = 0f;
         for (int i = 0; i < amounts.Count; i++)
         {
-            legend = legend + CardData.Categories[categoryIndexes[i]].ToUpper() + "   $" + amounts[i] + "\n";
+            float share = (float)amounts[i] / runningTotal;
+            float middleAngle = startAngle + share * 180f;
+
+            TMP_Text label = labels[categoryIndexes[i]];
+            label.text = CardData.Categories[categoryIndexes[i]].ToUpper() + "\n$" + amounts[i];
+            label.rectTransform.anchoredPosition = PointOnCircle(middleAngle, labelDistance);
+
+            startAngle = startAngle + share * 360f;
         }
-        legendText.text = legend;
     }
 
     // Each slice fills its share of the pie and starts where the slice before it ended.
@@ -95,7 +104,18 @@ public class WeekReview : MonoBehaviour
             slice.fillAmount = share;
             slice.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -startAngle); // minus = clockwise
 
+            // Push the slice out a little along its middle, so it sticks out like a tab.
+            float middleAngle = startAngle + share * 180f;
+            slice.rectTransform.anchoredPosition = PointOnCircle(middleAngle, tabDistance);
+
             startAngle = startAngle + share * 360f;
         }
+    }
+
+    // A point on a circle around the pie centre. Angle 0 is the top, going clockwise.
+    private Vector2 PointOnCircle(float angle, float distance)
+    {
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Sin(radians) * distance, Mathf.Cos(radians) * distance);
     }
 }
