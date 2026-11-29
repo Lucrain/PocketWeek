@@ -26,16 +26,14 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject titlePanel;
     [SerializeField] private GameObject gamePanel;
     [SerializeField] private GameObject reviewPanel;
-    [SerializeField] private GameObject reflectionPanel;
+    [SerializeField] private GameObject letGoPanel;
     [SerializeField] private GameObject rewardPanel;
     [SerializeField] private GameObject endPanel;
 
     [Header("UI")]
     [SerializeField] private StatBars statBars;
     [SerializeField] private WeekReview weekReview;
-    [SerializeField] private Reflection reflection;
-    [SerializeField] private GameObject reflectionNextButton;     // shown if the week was finished
-    [SerializeField] private GameObject reflectionTryAgainButton; // shown if a stat hit 0
+    [SerializeField] private LetGo letGo;
     [SerializeField] private PeelReward peelReward;
     [SerializeField] private TMP_Text endText;
 
@@ -57,7 +55,7 @@ public class GameManager : MonoBehaviour
     private float pendingDecisionTime;
     private List<string> choicesMade = new List<string>();                         // e.g. "sick:L"
     private Dictionary<string, int> spendByCategory = new Dictionary<string, int>(); // for the week review pie
-    private List<SpendItem> spends = new List<SpendItem>();                          // for the reflection table
+    private List<SpendItem> spends = new List<SpendItem>();                          // for the let go screen
 
     private void Awake()
     {
@@ -221,7 +219,7 @@ public class GameManager : MonoBehaviour
             int spent = -moneyChange;
             player.SubtractMoney(spent);
             AddCategorySpend(card.GetCategory(), spent);
-            spends.Add(new SpendItem(card.GetIcon(), spent, card.GetIsWant()));
+            spends.Add(new SpendItem(card.GetIcon(), spent, card.GetCategory(), card.GetIsWant()));
             if (card.GetIsWant())
             {
                 player.AddWantsSpent(spent);
@@ -331,24 +329,32 @@ public class GameManager : MonoBehaviour
         record.isEnd = true;
         MetricsSender.Instance.Send(record);
 
-        // The end screens in order: week review > reflection > peel reward > end.
+        // The end screens in order: week review > let go (only if over budget) > peel reward > end.
         ShowPanel(reviewPanel);
         weekReview.Play(spendByCategory);
     }
 
     // Called by the Next button on the review panel.
-    public void ShowReflection()
+    public void AfterReview()
     {
-        ShowPanel(reflectionPanel);
-        reflection.Play(spends);
+        int totalSpent = 0;
+        for (int i = 0; i < spends.Count; i++)
+        {
+            totalSpent = totalSpent + spends[i].GetAmount();
+        }
 
-        // The Shield is only earned by finishing the week. If a stat hit 0, it's Try again.
-        bool finishedWeek = !player.HasStatAtZero();
-        reflectionNextButton.SetActive(finishedWeek);
-        reflectionTryAgainButton.SetActive(!finishedWeek);
+        if (totalSpent > StartMoney)
+        {
+            ShowPanel(letGoPanel);
+            letGo.Show(spends, StartMoney);
+        }
+        else
+        {
+            ShowReward();
+        }
     }
 
-    // Called by the Next button on the reflection panel.
+    // Called by AfterReview, or by the Next button on the let go panel.
     public void ShowReward()
     {
         ShowPanel(rewardPanel);
@@ -422,7 +428,7 @@ public class GameManager : MonoBehaviour
         titlePanel.SetActive(panel == titlePanel);
         gamePanel.SetActive(panel == gamePanel);
         reviewPanel.SetActive(panel == reviewPanel);
-        reflectionPanel.SetActive(panel == reflectionPanel);
+        letGoPanel.SetActive(panel == letGoPanel);
         rewardPanel.SetActive(panel == rewardPanel);
         endPanel.SetActive(panel == endPanel);
     }
