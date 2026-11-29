@@ -1,0 +1,329 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+// Runs one What If week: title > 7 cards > end screen.
+// It owns the Player, asks CardDeck for cards, and tells MetricsSender about each swipe.
+public class GameManager : MonoBehaviour
+{
+    // Singleton: one GameManager for the whole game, reached with GameManager.Instance.
+    public static GameManager Instance;
+
+    private const int StartMood = 70;
+    private const int StartMoney = 50;
+    private const int StartHealth = 60;
+    private const int HelpBonus = 30;        // money from the teacher if wants stayed low
+    private const int HelpWantsLimit = 10;   // wants spent must be this or less to get the bonus
+
+    [Header("Parts")]
+    [SerializeField] private CardDeck deck;
+    [SerializeField] private Card cardView;
+
+    [Header("Panels")]
+    [SerializeField] private GameObject titlePanel;
+    [SerializeField] private GameObject gamePanel;
+    [SerializeField] private GameObject endPanel;
+
+    [Header("Text")]
+    [SerializeField] private TMP_Text moodText;
+    [SerializeField] private TMP_Text moneyText;
+    [SerializeField] private TMP_Text healthText;
+    [SerializeField] private TMP_Text endText;
+
+    private Player player;
+    private bool cardsLoaded;
+    private int cardIndex;
+    private float cardShownTime;
+    private string sessionId;
+    private int runNumber;
+    private bool askedForHelp;
+    private string helpMessage;
+    private List<string> choicesMade = new List<string>();                         // e.g. "sick:L"
+    private Dictionary<string, int> spendByCategory = new Dictionary<string, int>(); // for the week review pie
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
+
+    private void Start()
+    {
+        // A short random id so the dashboard can group the swipes of one player.
+        sessionId = System.Guid.NewGuid().ToString().Substring(0, 4);
+        runNumber = 0;
+        ShowPanel(titlePanel);
+    }
+
+    // Called by the Start button on the title panel.
+    public void StartWeek()
+    {
+        StartCoroutine(BeginWeek());
+    }
+
+    // Called by the Try again button on the end panel.
+    public void TryAgain()
+    {
+        StartCoroutine(BeginWeek());
+    }
+
+    private IEnumerator BeginWeek()
+    {
+        if (!cardsLoaded)
+        {
+            yield return deck.LoadCards();
+            cardsLoaded = true;
+        }
+
+        player = new Player(StartMood, StartMoney, StartHealth);
+        runNumber = runNumber + 1;
+        cardIndex = -1;
+        askedForHelp = false;
+        helpMessage = "";
+        choicesMade.Clear();
+        spendByCategory.Clear();
+
+        ShowPanel(gamePanel);
+        UpdateStatText();
+        ShowNextCard();
+    }
+
+    private void ShowNextCard()
+    {
+        cardIndex = cardIndex + 1;
+
+        // Skip cards whose trigger is not met, e.g. "Got worse" only follows home meds.
+        while (cardIndex < deck.GetCount() && !ShouldShowCard(deck.GetCard(cardIndex)))
+        {
+            cardIndex = cardIndex + 1;
+        }
+
+        if (cardIndex >= deck.GetCount())
+        {
+            EndWeek();
+            return;
+        }
+
+        cardView.Show(deck.GetCard(cardIndex));
+        cardShownTime = Time.time;
+    }
+
+    // Called by Card when the player picks left or right.
+    // Later: this will play the swipe Timeline, and a Signal on it will apply the stats.
+    public void OnCardChosen(bool pickedRight)
+    {
+        CardData card = deck.GetCard(cardIndex);
+        float decisionTime = Time.time - cardShownTime;
+
+        int moneyChange = ApplyChoice(card, pickedRight);
+        UpdateStatText();
+
+        string side = "L";
+        if (pickedRight)
+        {
+            side = "R";
+        }
+        choicesMade.Add(card.GetId() + ":" + side);
+
+        SendSwipe(card, pickedRight, moneyChange, decisionTime);
+
+        // If a stat hits 0, jump straight to the help card (unless this was the help card).
+        if (player.HasStatAtZero() && card.GetCardType() != "help")
+        {
+            int helpIndex = deck.FindIndexOfType("help");
+            if (helpIndex != -1)
+            {
+                cardIndex = helpIndex - 1; // ShowNextCard adds 1
+            }
+        }
+
+        ShowNextCard();
+    }
+
+    // Changes the player's stats for this choice. Returns the money change, for the metrics.
+    private int ApplyChoice(CardData card, bool pickedRight)
+    {
+        int moneyChange = card.GetMoneyChange(pickedRight);
+
+        // The help card: the teacher helps in a way that fits how the week went.
+        if (card.GetCardType() == "help" && pickedRight)
+        {
+            askedForHelp = true;
+            if (player.GetWantsSpent() <= HelpWantsLimit)
+            {
+                moneyChange = HelpBonus;
+                helpMessage = "Your teacher helps with $" + HelpBonus + ".";
+            }
+            else
+            {
+                moneyChange = 0;
+                helpMessage = "Let's plan your budget together.";
+            }
+        }
+
+        if (moneyChange > 0)
+        {
+            player.AddMoney(moneyChange);
+        }
+        else if (moneyChange < 0)
+        {
+            int spent = -moneyChange;
+            player.SubtractMoney(spent);
+            AddCategorySpend(card.GetCategory(), spent);
+            if (card.GetIsWant())
+            {
+                player.AddWantsSpent(spent);
+            }
+        }
+
+        int moodChange = card.GetMoodChange(pickedRight);
+        if (moodChange > 0)
+        {
+            player.AddMood(moodChange);
+        }
+        else if (moodChange < 0)
+        {
+            player.SubtractMood(-moodChange);
+        }
+
+        int healthChange = card.GetHealthChange(pickedRight);
+        if (healthChange > 0)
+        {
+            player.AddHealth(healthChange);
+        }
+        else if (healthChange < 0)
+        {
+            player.SubtractHealth(-healthChange);
+        }
+
+        return moneyChange;
+    }
+
+    // Checks the card's Trigger and Chance columns.
+    private bool ShouldShowCard(CardData card)
+    {
+        string trigger = card.GetTrigger();
+        bool triggerMet;
+
+        if (trigger == "")
+        {
+            triggerMet = true;
+        }
+        else if (trigger == "LowHealth")
+        {
+            triggerMet = player.GetHealth() < 40;
+        }
+        else if (trigger == "LowMoney")
+        {
+            triggerMet = player.GetMoney() < 15;
+        }
+        else if (trigger.StartsWith("After:"))
+        {
+            // "After:sick:L" means: only if the player chose left on the "sick" card.
+            string neededChoice = trigger.Substring("After:".Length);
+            triggerMet = choicesMade.Contains(neededChoice);
+        }
+        else
+        {
+            Debug.LogWarning("GameManager: unknown trigger " + trigger);
+            triggerMet = true;
+        }
+
+        if (!triggerMet)
+        {
+            return false;
+        }
+
+        // Chance is 0 to 100. The demo sheet uses 100, so the card always shows.
+        return Random.Range(0, 100) < card.GetChance();
+    }
+
+    private void EndWeek()
+    {
+        cardView.Hide();
+        ShowPanel(endPanel);
+
+        bool finishedWeek = !player.HasStatAtZero();
+        if (finishedWeek)
+        {
+            endText.text = "You made it to Sunday with $" + player.GetMoney() + " left.\n" + helpMessage;
+        }
+        else
+        {
+            endText.text = "A stat hit 0. Which choice could you change?\n" + helpMessage;
+        }
+
+        // One last record so the dashboard knows the week is over.
+        SwipeRecord record = MakeRecord();
+        record.cardId = "end";
+        record.isEnd = true;
+        MetricsSender.Instance.Send(record);
+
+        // TODO: week review pie (spendByCategory), reflection table, peel reward.
+    }
+
+    private void SendSwipe(CardData card, bool pickedRight, int moneyChange, float decisionTime)
+    {
+        SwipeRecord record = MakeRecord();
+        record.cardId = card.GetId();
+        record.category = card.GetCategory();
+        record.isWant = card.GetIsWant();
+        record.amount = moneyChange;
+        record.decisionTime = decisionTime;
+        if (pickedRight)
+        {
+            record.choice = "right";
+        }
+        else
+        {
+            record.choice = "left";
+        }
+        MetricsSender.Instance.Send(record);
+    }
+
+    // Fills in the fields every record shares.
+    private SwipeRecord MakeRecord()
+    {
+        SwipeRecord record = new SwipeRecord();
+        record.sessionId = sessionId;
+        record.runNumber = runNumber;
+        record.money = player.GetMoney();
+        record.mood = player.GetMood();
+        record.health = player.GetHealth();
+        record.wantsSpent = player.GetWantsSpent();
+        record.askedForHelp = askedForHelp;
+        return record;
+    }
+
+    private void AddCategorySpend(string category, int amount)
+    {
+        if (spendByCategory.ContainsKey(category))
+        {
+            spendByCategory[category] = spendByCategory[category] + amount;
+        }
+        else
+        {
+            spendByCategory[category] = amount;
+        }
+    }
+
+    private void UpdateStatText()
+    {
+        moodText.text = "Mood " + player.GetMood();
+        moneyText.text = "Money $" + player.GetMoney();
+        healthText.text = "Health " + player.GetHealth();
+    }
+
+    // Turns on one panel and turns off the others.
+    private void ShowPanel(GameObject panel)
+    {
+        titlePanel.SetActive(panel == titlePanel);
+        gamePanel.SetActive(panel == gamePanel);
+        endPanel.SetActive(panel == endPanel);
+    }
+}
