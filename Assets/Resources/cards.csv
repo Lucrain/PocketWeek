@@ -1,8 +1,8 @@
 Id,Day,Category,Type,Text,LeftText,RightText,LeftMoney,LeftMood,LeftHealth,RightMoney,RightMood,RightHealth,IsWant,Trigger,Chance,FollowUp,Icon
-fas,Mon,Food & Drinks,choice,Canteen lunch is covered by FAS,Skip it,Eat,0,0,-2,0,0,2,no,,100,,lunch
-bbt,Tue,Food & Drinks,choice,Friends ask you to get bubble tea,Skip,Go $4,0,-1,0,-4,2,0,yes,,100,,tea
-data,Wed,Phone & Bills,choice,Your mobile data runs out,Use school Wi-Fi,Top up $10,0,-1,0,-10,0,0,no,,100,,phone
-kbbq,Thu,Entertainment,choice,Friends are going for KBBQ,Suggest a free plan,Go $25,0,2,0,-25,3,0,yes,,100,,kbbq
-sick,Fri,Health,choice,What if you feel sick?,Home meds $3,Polyclinic $8,-3,0,0,-8,0,3,no,,100,,sick
-worse,Sat,Health,deficit,You got worse,Clinic visit $30,Clinic visit $30,-30,-2,0,-30,-2,0,no,After:sick:L,100,teacher,clinic
-teacher,Sun,Health,help,Tell your form teacher?,Keep quiet,Yes,0,0,0,30,0,0,no,,100,,help
+fas,Monday,Food & Drinks,choice,Canteen lunch is covered by FAS,Skip it,Eat,0,0,-2,0,0,2,no,,100,,lunch
+bbt,Tuesday,Food & Drinks,choice,Friends ask you to get bubble tea,Skip,Go $4,0,-1,0,-4,2,0,yes,,100,,tea
+data,Wednesday,Phone & Bills,choice,Your mobile data runs out,Use school Wi-Fi,Top up $10,0,-1,0,-10,0,0,no,,100,,phone
+kbbq,Thursday,Entertainment,choice,Friends are going for KBBQ,Suggest a free plan,Go $25,0,2,0,-25,3,0,yes,,100,,kbbq
+sick,Friday,Health,choice,What if you feel sick?,Home meds $3,Polyclinic $8,-3,0,0,-8,0,3,no,,100,,sick
+worse,Saturday,Health,deficit,You got worse,Clinic visit $30,Clinic visit $30,-30,-2,0,-30,-2,0,no,After:sick:L,100,teacher,clinic
+teacher,Sunday,Health,help,Tell your form teacher?,Keep quiet,Yes,0,0,0,30,0,0,no,,100,,help

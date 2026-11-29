@@ -42,8 +42,9 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
         data = newData;
         dayText.text = data.GetDay().ToUpper();
         cardText.text = data.GetText();
-        leftChoiceText.text = data.GetChoiceText(false);
-        rightChoiceText.text = data.GetChoiceText(true);
+        // "\n" puts the arrow on its own line above the choice.
+        leftChoiceText.text = "←\n" + data.GetChoiceText(false).ToUpper();
+        rightChoiceText.text = "→\n" + data.GetChoiceText(true).ToUpper();
 
         // The help card has its own purple card art.
         if (data.GetCardType() == "help")

@@ -25,10 +25,12 @@ public class GameManager : MonoBehaviour
     [Header("Panels")]
     [SerializeField] private GameObject titlePanel;
     [SerializeField] private GameObject gamePanel;
+    [SerializeField] private GameObject reviewPanel;
     [SerializeField] private GameObject endPanel;
 
     [Header("UI")]
     [SerializeField] private StatBars statBars;
+    [SerializeField] private WeekReview weekReview;
     [SerializeField] private TMP_Text endText;
 
     [Header("Animation")]
@@ -313,6 +315,22 @@ public class GameManager : MonoBehaviour
     private void EndWeek()
     {
         cardView.Hide();
+
+        // One last record so the dashboard knows the week is over.
+        SwipeRecord record = MakeRecord();
+        record.cardId = "end";
+        record.isEnd = true;
+        MetricsSender.Instance.Send(record);
+
+        // First the week review pie, then the Next button calls ShowEndScreen.
+        ShowPanel(reviewPanel);
+        weekReview.Play(spendByCategory);
+    }
+
+    // Called by the Next button on the review panel.
+    // TODO: reflection table, then the peel reward if the week was finished.
+    public void ShowEndScreen()
+    {
         ShowPanel(endPanel);
 
         bool finishedWeek = !player.HasStatAtZero();
@@ -324,14 +342,6 @@ public class GameManager : MonoBehaviour
         {
             endText.text = "A stat hit 0. Which choice could you change?\n" + helpMessage;
         }
-
-        // One last record so the dashboard knows the week is over.
-        SwipeRecord record = MakeRecord();
-        record.cardId = "end";
-        record.isEnd = true;
-        MetricsSender.Instance.Send(record);
-
-        // TODO: week review pie (spendByCategory), reflection table, peel reward.
     }
 
     private void SendSwipe(CardData card, bool pickedRight, int moneyChange, float decisionTime)
@@ -384,6 +394,7 @@ public class GameManager : MonoBehaviour
     {
         titlePanel.SetActive(panel == titlePanel);
         gamePanel.SetActive(panel == gamePanel);
+        reviewPanel.SetActive(panel == reviewPanel);
         endPanel.SetActive(panel == endPanel);
     }
 }
