@@ -1,132 +1,231 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Playables;
 using UnityEngine.UI;
 
-// "Your week in money": a pie that builds up one category at a time.
-// The WeekReview Timeline has "AddSlice" Signals and one "ShowTotal" Signal.
-// Each AddSlice adds the next category to a running total, then every slice is re-divided by that total.
+// One thing bought this week, e.g. KBBQ dinner, $25.
+public struct Spend
+{
+    public string name, icon, category;
+    public int amount;
+}
+
+// The two screens after the last card:
+// 1. The pie ("Your week in money"), built up by Signals on its Timeline.
+// 2. The let go screen: drag items into the bin until you are back under budget.
 public class WeekReview : MonoBehaviour
 {
-    // One of each per category, in the same order as CardData.Categories.
-    // Slices and tabs are Images set to Filled, Radial 360, starting at the top, clockwise.
-    [SerializeField] private Image[] slices;               // the patterned slice
-    [SerializeField] private Image[] tabs;                 // the outer ring that makes the slice stick out
-    [SerializeField] private RectTransform[] labelBoxes;   // name tag + amount tag beside each slice
-    [SerializeField] private TMP_Text[] labelNames;
+    public static readonly string[] Categories = { "Food & Drinks", "Phone & Bills", "Health" };
+
+    [Header("Pie (one of each per category)")]
+    [SerializeField] private Image[] slices;
+    [SerializeField] private Image[] tabs;
+    [SerializeField] private GameObject[] labels;
     [SerializeField] private TMP_Text[] labelAmounts;
-    [SerializeField] private GameObject totalBadge;        // "$47 SPENT" in the middle
+    [SerializeField] private GameObject totalBadge;
     [SerializeField] private TMP_Text totalText;
-    [SerializeField] private PlayableDirector director;
-    [SerializeField] private float labelDistance = 400f;   // how far each label sits from the centre
+    [SerializeField] private PlayableDirector pieDirector;
 
-    private List<int> categoryIndexes = new List<int>(); // which categories were spent on
-    private List<int> amounts = new List<int>();         // how much, same order
+    [Header("Let go")]
+    [SerializeField] private Image[] categoryRows;
+    [SerializeField] private TMP_Text[] categoryAmounts;
+    [SerializeField] private Sprite rowClosed, rowOpen;
+    [SerializeField] private GameObject itemsPanel;
+    [SerializeField] private TMP_Text panelHeader;
+    [SerializeField] private RectTransform[] itemRows;
+    [SerializeField] private Image[] itemIcons;
+    [SerializeField] private TMP_Text[] itemNames, itemAmounts;
+    [SerializeField] private Sprite[] icons;
+    [SerializeField] private RectTransform bin;
+    [SerializeField] private TMP_Text letGoTotal;
+    [SerializeField] private GameObject budgetBack, letGoNext;
+
+    private List<Spend> spends;
+    private int[] categoryTotals = new int[3];
     private int slicesShown;
-    private int runningTotal;
+    private int budget;
+    private int openCategory;
+    private int[] rowSpend = new int[4];        // which spend each item row shows
+    private Vector2[] rowStart = new Vector2[4];
+    private int dragging = -1;                   // the row being dragged, -1 = none
+    private int itemsLetGo;
 
-    // Called by GameManager when the week ends.
-    public void Play(Dictionary<string, int> spendByCategory)
+    public int GetItemsLetGo() { return itemsLetGo; }
+
+    private void Awake()
     {
-        categoryIndexes.Clear();
-        amounts.Clear();
-        slicesShown = 0;
-        runningTotal = 0;
+        for (int i = 0; i < itemRows.Length; i++) rowStart[i] = itemRows[i].anchoredPosition;
+    }
 
-        // Keep only the categories with spending, in the fixed category order.
-        for (int i = 0; i < CardData.Categories.Length; i++)
-        {
-            string category = CardData.Categories[i];
-            if (spendByCategory.ContainsKey(category))
-            {
-                categoryIndexes.Add(i);
-                amounts.Add(spendByCategory[category]);
-            }
-        }
+    // ---------- Pie ----------
 
-        for (int i = 0; i < slices.Length; i++)
+    public void PlayPie(List<Spend> weekSpends)
+    {
+        spends = weekSpends;
+        itemsLetGo = 0;
+        CountCategories();
+        for (int c = 0; c < 3; c++)
         {
-            slices[i].enabled = false;
-            tabs[i].enabled = false;
-            labelBoxes[i].gameObject.SetActive(false);
+            slices[c].enabled = false;
+            tabs[c].enabled = false;
+            labels[c].SetActive(false);
         }
         totalBadge.SetActive(false);
-
-        director.Play();
+        slicesShown = 0;
+        pieDirector.Play();
     }
 
-    // Called by each "AddSlice" Signal. Extra Signals do nothing once every category is shown.
+    // Called by the "AddSlice" Signal: the next category shoots in and every slice re-divides.
     public void AddSlice()
     {
-        if (slicesShown >= amounts.Count)
-        {
-            return;
-        }
-
-        runningTotal = runningTotal + amounts[slicesShown];
-        slicesShown = slicesShown + 1;
-        RedrawSlices();
+        while (slicesShown < 3 && categoryTotals[slicesShown] == 0) slicesShown++; // skip empty ones
+        if (slicesShown < 3) slicesShown++;
+        DrawPie();
     }
 
-    // Called by the "ShowTotal" Signal at the end of the Timeline: everything appears at once.
+    // Called by the "ShowTotal" Signal: everything else appears at once.
     public void ShowTotal()
     {
-        // If there were more categories than AddSlice Signals, add the rest now.
-        while (slicesShown < amounts.Count)
-        {
-            AddSlice();
-        }
-
+        slicesShown = 3;
+        DrawPie();
         totalBadge.SetActive(true);
-        totalText.text = "$" + runningTotal;
-
-        // Put each category's name and amount beside its own slice.
-        float startAngle = 0f;
-        for (int i = 0; i < amounts.Count; i++)
+        totalText.text = "$" + (categoryTotals[0] + categoryTotals[1] + categoryTotals[2]);
+        for (int c = 0; c < 3; c++)
         {
-            int c = categoryIndexes[i];
-            float share = (float)amounts[i] / runningTotal;
-            float middleAngle = startAngle + share * 180f;
-
-            labelBoxes[c].gameObject.SetActive(true);
-            // Labels sit on an oval (not a circle), so top and bottom labels stay on the 16:9 screen.
-            Vector2 labelPosition = PointOnCircle(middleAngle, labelDistance);
-            labelPosition.y = labelPosition.y * 0.7f;
-            labelBoxes[c].anchoredPosition = labelPosition;
-            labelNames[c].text = CardData.Categories[c].ToUpper();
-            labelAmounts[c].text = "$" + amounts[i];
-
-            startAngle = startAngle + share * 360f;
+            labels[c].SetActive(categoryTotals[c] > 0);
+            labelAmounts[c].text = "$" + categoryTotals[c];
         }
     }
 
-    // Each slice (and its tab ring) fills its share of the pie and starts where the one before it ended.
-    private void RedrawSlices()
+    // Each slice is a Filled Radial 360 image. Its size is its share of the running total.
+    private void DrawPie()
     {
-        float startAngle = 0f;
-        for (int i = 0; i < slicesShown; i++)
-        {
-            int c = categoryIndexes[i];
-            float share = (float)amounts[i] / runningTotal;
-            Quaternion rotation = Quaternion.Euler(0f, 0f, -startAngle); // minus = clockwise
+        int runningTotal = 0;
+        for (int c = 0; c < slicesShown; c++) runningTotal += categoryTotals[c];
 
+        float angle = 0;
+        for (int c = 0; c < slicesShown; c++)
+        {
+            if (categoryTotals[c] == 0) continue;
+            float share = (float)categoryTotals[c] / runningTotal;
             slices[c].enabled = true;
-            slices[c].fillAmount = share;
-            slices[c].rectTransform.localRotation = rotation;
-
             tabs[c].enabled = true;
+            slices[c].fillAmount = share;
             tabs[c].fillAmount = share;
-            tabs[c].rectTransform.localRotation = rotation;
-
-            startAngle = startAngle + share * 360f;
+            slices[c].transform.localRotation = Quaternion.Euler(0, 0, -angle);
+            tabs[c].transform.localRotation = Quaternion.Euler(0, 0, -angle);
+            angle += share * 360;
         }
     }
 
-    // A point on a circle around the pie centre. Angle 0 is the top, going clockwise.
-    private Vector2 PointOnCircle(float angle, float distance)
+    private void CountCategories()
     {
-        float radians = angle * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Sin(radians) * distance, Mathf.Cos(radians) * distance);
+        for (int c = 0; c < 3; c++) categoryTotals[c] = 0;
+        for (int i = 0; i < spends.Count; i++)
+        {
+            int c = System.Array.IndexOf(Categories, spends[i].category);
+            if (c >= 0) categoryTotals[c] += spends[i].amount;
+        }
+    }
+
+    // ---------- Let go ----------
+
+    public void ShowLetGo(int weekBudget)
+    {
+        budget = weekBudget;
+        openCategory = -1;
+        itemsPanel.SetActive(false);
+        budgetBack.SetActive(false);
+        letGoNext.SetActive(false);
+        RefreshLetGo();
+    }
+
+    // Called by a category row's button (0 = Food & Drinks, 1 = Phone & Bills, 2 = Health).
+    public void ShowCategory(int c)
+    {
+        openCategory = c;
+        itemsPanel.SetActive(true);
+        panelHeader.text = Categories[c].ToUpper() + " · THIS WEEK";
+
+        int row = 0;
+        for (int i = 0; i < spends.Count; i++)
+        {
+            if (spends[i].category != Categories[c] || row >= itemRows.Length) continue;
+            rowSpend[row] = i;
+            itemNames[row].text = spends[i].name;
+            itemAmounts[row].text = spends[i].amount == 0 ? "FREE" : "$" + spends[i].amount;
+            for (int k = 0; k < icons.Length; k++)
+            {
+                if (icons[k].name == "Item_" + spends[i].icon) itemIcons[row].sprite = icons[k];
+            }
+            row++;
+        }
+        for (int r = 0; r < itemRows.Length; r++)
+        {
+            itemRows[r].gameObject.SetActive(r < row);
+            itemRows[r].anchoredPosition = rowStart[r];
+        }
+        RefreshLetGo();
+    }
+
+    private void RefreshLetGo()
+    {
+        CountCategories();
+        int total = categoryTotals[0] + categoryTotals[1] + categoryTotals[2];
+        for (int c = 0; c < 3; c++)
+        {
+            categoryAmounts[c].text = "$" + categoryTotals[c];
+            categoryRows[c].sprite = c == openCategory ? rowOpen : rowClosed;
+        }
+
+        letGoTotal.text = "$" + total;
+        letGoTotal.color = total > budget ? new Color(0.91f, 0.19f, 0.42f) : new Color(0.05f, 0.55f, 0.36f); // pink or green
+        budgetBack.SetActive(total <= budget);
+        letGoNext.SetActive(total <= budget);
+    }
+
+    // Drag an item row with the mouse. Drop it on the bin to let it go.
+    private void Update()
+    {
+        if (!itemsPanel.activeInHierarchy || Mouse.current == null) return;
+        Vector2 mouse = Mouse.current.position.ReadValue();
+
+        if (Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            for (int r = 0; r < itemRows.Length; r++)
+            {
+                if (itemRows[r].gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(itemRows[r], mouse, Camera.main)) dragging = r;
+            }
+        }
+        if (dragging < 0) return;
+
+        if (Mouse.current.leftButton.isPressed)
+        {
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)itemRows[dragging].parent, mouse, Camera.main, out local);
+            itemRows[dragging].anchoredPosition = local;
+        }
+        else
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(bin, mouse, Camera.main))
+            {
+                LetGoOfRow(dragging);
+            }
+            else
+            {
+                itemRows[dragging].anchoredPosition = rowStart[dragging];
+            }
+            dragging = -1;
+        }
+    }
+
+    // Removes the item on row r, then rebuilds the rows without it.
+    public void LetGoOfRow(int r)
+    {
+        spends.RemoveAt(rowSpend[r]);
+        itemsLetGo++;
+        ShowCategory(openCategory);
     }
 }

@@ -4,175 +4,85 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// The card on screen. It shows one CardData and tells GameManager which way the player chose.
-// The player drags the card left or right (or uses the arrow keys / A and D).
-// IDragHandler and IEndDragHandler let Unity's EventSystem call OnDrag and OnEndDrag.
+// The card on screen. Drag it left or right (or press the arrow keys) to choose.
+// IDragHandler and IEndDragHandler make Unity call OnDrag and OnEndDrag.
 public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
 {
-    [Header("Swipe")]
-    [SerializeField] private float swipeDistance = 300f; // canvas pixels to drag before a choice counts
-    [SerializeField] private float maxTilt = 12f;        // degrees the card leans at full swipe
-
-    [Header("Text")]
-    [SerializeField] private TMP_Text dayText;
-    [SerializeField] private TMP_Text titleText;
-    [SerializeField] private TMP_Text cardText;
-    [SerializeField] private TMP_Text leftChoiceText;
-    [SerializeField] private TMP_Text rightChoiceText;
-
-    [Header("Art")]
-    [SerializeField] private Image cardImage;
+    [SerializeField] private TMP_Text dayText, titleText, bodyText, leftText, rightText;
     [SerializeField] private Image iconImage;
-    [SerializeField] private Sprite normalCardSprite;
-    [SerializeField] private Sprite helpCardSprite;
-    [SerializeField] private Sprite[] iconSprites; // all Item_ sprites, matched by name
+    [SerializeField] private Sprite[] icons;         // Item_ sprites, found by name
+    [SerializeField] private float swipeDistance = 300f;
 
-    private CardData data;
-    private bool canChoose;
-    private RectTransform rectTransform;
+    private RectTransform rect;
     private Vector2 startPosition;
+    private bool canChoose;
 
     private void Awake()
     {
-        rectTransform = GetComponent<RectTransform>();
-        startPosition = rectTransform.anchoredPosition;
+        rect = GetComponent<RectTransform>();
+        startPosition = rect.anchoredPosition;
     }
 
-    public void Show(CardData newData)
+    public void Show(CardData card)
     {
-        data = newData;
-        dayText.text = data.GetDay().ToUpper();
-        titleText.text = data.GetTitle();
-        cardText.text = data.GetText();
-        leftChoiceText.text = data.GetChoiceText(false).ToUpper();   // the chip art already has the arrows
-        rightChoiceText.text = data.GetChoiceText(true).ToUpper();
+        dayText.text = card.day.ToUpper();
+        titleText.text = card.title;
+        bodyText.text = card.text;
+        leftText.text = card.leftText.ToUpper();
+        rightText.text = card.rightText.ToUpper();
 
-        // The help card has its own purple card art.
-        if (data.GetCardType() == "help")
+        for (int i = 0; i < icons.Length; i++)
         {
-            cardImage.sprite = helpCardSprite;
-        }
-        else
-        {
-            cardImage.sprite = normalCardSprite;
+            if (icons[i].name == "Item_" + card.icon) iconImage.sprite = icons[i];
         }
 
-        iconImage.sprite = FindIcon(data.GetIcon());
-        ResetPosition();
+        rect.anchoredPosition = startPosition;
+        rect.localRotation = Quaternion.identity;
         canChoose = true;
-    }
-
-    // Stops input, e.g. while the end screens are showing.
-    public void Hide()
-    {
-        canChoose = false;
     }
 
     private void Update()
     {
-        if (!canChoose || Keyboard.current == null)
-        {
-            return;
-        }
-
-        if (Keyboard.current.leftArrowKey.wasPressedThisFrame || Keyboard.current.aKey.wasPressedThisFrame)
-        {
-            Choose(false);
-        }
-        else if (Keyboard.current.rightArrowKey.wasPressedThisFrame || Keyboard.current.dKey.wasPressedThisFrame)
-        {
-            Choose(true);
-        }
+        if (!canChoose || Keyboard.current == null) return;
+        if (Keyboard.current.leftArrowKey.wasPressedThisFrame) Choose(false);
+        if (Keyboard.current.rightArrowKey.wasPressedThisFrame) Choose(true);
     }
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!canChoose)
-        {
-            return;
-        }
+        if (!canChoose) return;
 
-        float dragX = GetDragX(eventData);
+        // Move and tilt the card with the mouse.
+        // The canvas is 1080 tall, so this turns screen pixels into canvas pixels.
+        float dragX = (eventData.position.x - eventData.pressPosition.x) * 1080f / Screen.height;
+        rect.anchoredPosition = startPosition + new Vector2(dragX, 0);
+        rect.localRotation = Quaternion.Euler(0, 0, -dragX / 30f);
 
-        // Move and tilt the card with the pointer.
-        rectTransform.anchoredPosition = startPosition + new Vector2(dragX, 0f);
-        float tilt = Mathf.Clamp(dragX / swipeDistance, -1f, 1f) * -maxTilt;
-        rectTransform.localRotation = Quaternion.Euler(0f, 0f, tilt);
-
-        // Past half way, preview the choice on the stat bars.
-        if (dragX > swipeDistance / 2f)
-        {
-            GameManager.Instance.PreviewChoice(true);
-        }
-        else if (dragX < -swipeDistance / 2f)
-        {
-            GameManager.Instance.PreviewChoice(false);
-        }
-        else
-        {
-            GameManager.Instance.CancelPreview();
-        }
+        // Past half way, show what this choice would do to the stat bars.
+        if (dragX > swipeDistance / 2) GameManager.Instance.PreviewChoice(true);
+        else if (dragX < -swipeDistance / 2) GameManager.Instance.PreviewChoice(false);
+        else GameManager.Instance.CancelPreview();
     }
 
     public void OnEndDrag(PointerEventData eventData)
     {
-        if (!canChoose)
-        {
-            return;
-        }
+        if (!canChoose) return;
 
-        float dragX = GetDragX(eventData);
-        if (dragX > swipeDistance)
-        {
-            Choose(true);
-        }
-        else if (dragX < -swipeDistance)
-        {
-            Choose(false);
-        }
+        float dragX = rect.anchoredPosition.x - startPosition.x;
+        if (dragX > swipeDistance) Choose(true);
+        else if (dragX < -swipeDistance) Choose(false);
         else
         {
-            // Not far enough: the card goes back to the middle.
-            ResetPosition();
+            // Not far enough: snap back to the middle.
+            rect.anchoredPosition = startPosition;
+            rect.localRotation = Quaternion.identity;
             GameManager.Instance.CancelPreview();
         }
     }
 
-    // How far the pointer has moved sideways since the drag started, in canvas pixels.
-    private float GetDragX(PointerEventData eventData)
+    private void Choose(bool right)
     {
-        RectTransform parent = (RectTransform)rectTransform.parent;
-        Vector2 pressPoint;
-        Vector2 currentPoint;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.pressPosition, eventData.pressEventCamera, out pressPoint);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out currentPoint);
-        return currentPoint.x - pressPoint.x;
-    }
-
-    private void ResetPosition()
-    {
-        rectTransform.anchoredPosition = startPosition;
-        rectTransform.localRotation = Quaternion.identity;
-    }
-
-    private void Choose(bool pickedRight)
-    {
-        canChoose = false; // one choice per card
-        GameManager.Instance.OnCardChosen(pickedRight);
-    }
-
-    // Finds the sprite called "Item_" + iconName, e.g. "Item_tea".
-    private Sprite FindIcon(string iconName)
-    {
-        string spriteName = "Item_" + iconName;
-        for (int i = 0; i < iconSprites.Length; i++)
-        {
-            if (iconSprites[i].name == spriteName)
-            {
-                return iconSprites[i];
-            }
-        }
-        Debug.LogWarning("Card: no sprite called " + spriteName);
-        return null;
+        canChoose = false;
+        GameManager.Instance.ChooseCard(right);
     }
 }

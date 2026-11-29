@@ -2,54 +2,65 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// Sends one SwipeRecord to AWS (API Gateway > Lambda > DynamoDB) after each swipe.
-// If the send fails, the game keeps going. A failed record is only logged.
+// One event sent to AWS. JsonUtility needs public fields.
+[System.Serializable]
+public class MetricEvent
+{
+    public string playerId;    // same for this computer every time (saved in PlayerPrefs)
+    public string runId;       // new for every week played
+    public string eventType;   // "run_start", "choice" or "run_end"
+    public bool isRetry;       // run_start: is this a Try again?
+    public string cardId;      // choice: which card
+    public string choice;      // choice: "left" or "right"
+    public string category;    // choice: e.g. "Food & Drinks", or "" if nothing was spent
+    public int amount;         // choice: money spent
+    public bool askedHelp;     // run_end
+    public bool usedShield;    // run_end
+    public int itemsLetGo;     // run_end
+}
+
+// Sends each MetricEvent to AWS (API Gateway > Lambda > DynamoDB).
+// If the send fails, the game keeps going.
 public class MetricsSender : MonoBehaviour
 {
-    // Singleton: one MetricsSender for the whole game, reached with MetricsSender.Instance.
     public static MetricsSender Instance;
 
-    // TODO: paste the API Gateway invoke URL here in the Inspector, e.g. https://xxxx.execute-api.ap-southeast-1.amazonaws.com/swipe
-    [SerializeField] private string endpointUrl = "";
+    public string endpointUrl = ""; // the API Gateway URL
+
+    private string playerId;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
         Instance = this;
+
+        // Make an anonymous player id once and keep it on this computer.
+        playerId = PlayerPrefs.GetString("playerId", "");
+        if (playerId == "")
+        {
+            playerId = System.Guid.NewGuid().ToString();
+            PlayerPrefs.SetString("playerId", playerId);
+        }
     }
 
-    public void Send(SwipeRecord record)
+    public void Send(MetricEvent e)
     {
-        string json = JsonUtility.ToJson(record);
-
-        if (endpointUrl == "")
+        e.playerId = playerId;
+        string json = JsonUtility.ToJson(e);
+        Debug.Log("Metric: " + json);
+        if (endpointUrl != "")
         {
-            Debug.Log("MetricsSender (no endpoint yet): " + json);
-            return;
+            StartCoroutine(Post(json));
         }
-
-        StartCoroutine(Post(json));
     }
 
     private IEnumerator Post(string json)
     {
-        UnityWebRequest request = new UnityWebRequest(endpointUrl, "POST");
-        byte[] body = System.Text.Encoding.UTF8.GetBytes(json);
-        request.uploadHandler = new UploadHandlerRaw(body);
-        request.downloadHandler = new DownloadHandlerBuffer();
-        request.SetRequestHeader("Content-Type", "application/json");
-        request.timeout = 5;
-
+        UnityWebRequest request = UnityWebRequest.Post(endpointUrl, json, "application/json");
         yield return request.SendWebRequest();
 
         if (request.result != UnityWebRequest.Result.Success)
         {
-            Debug.LogWarning("MetricsSender: send failed (" + request.error + "). The game carries on.");
+            Debug.LogWarning("Metric not sent: " + request.error);
         }
-        request.Dispose();
     }
 }

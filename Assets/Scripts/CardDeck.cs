@@ -3,98 +3,78 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// Loads the cards. First it tries the published Google Sheet CSV.
-// If that fails (no Wi-Fi, no link yet), it uses Resources/cards.csv instead.
+// One row of the card sheet.
+public struct CardData
+{
+    public string id, day, category, title, text, leftText, rightText, icon, itemName, onlyAfter;
+    public int leftMoney, leftMood, leftHealth, rightMoney, rightMood, rightHealth, withdraw;
+    public bool isWant;
+}
+
+// Loads the cards from the published Google Sheet (CSV).
+// If there is no link or no internet, it uses Resources/cards.csv instead.
 public class CardDeck : MonoBehaviour
 {
-    // Google Sheet: File > Share > Publish to web > CSV, then paste the link here in the Inspector.
-    [SerializeField] private string sheetUrl = "";
-    [SerializeField] private float timeoutSeconds = 5f;
+    [SerializeField] private string sheetUrl = ""; // Google Sheet > File > Share > Publish to web > CSV
 
     private List<CardData> cards = new List<CardData>();
 
-    public int GetCount()
-    {
-        return cards.Count;
-    }
+    public List<CardData> GetCards() { return cards; }
 
-    public CardData GetCard(int index)
-    {
-        return cards[index];
-    }
-
-    // Returns the position of the first card with this type, or -1 if there is none.
-    public int FindIndexOfType(string cardType)
-    {
-        for (int i = 0; i < cards.Count; i++)
-        {
-            if (cards[i].GetCardType() == cardType)
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    // GameManager runs this with "yield return", so it waits until the cards are ready.
     public IEnumerator LoadCards()
     {
-        string csvText = "";
+        string csv = "";
 
         if (sheetUrl != "")
         {
             UnityWebRequest request = UnityWebRequest.Get(sheetUrl);
-            request.timeout = (int)timeoutSeconds;
+            request.timeout = 5;
             yield return request.SendWebRequest();
 
             if (request.result == UnityWebRequest.Result.Success)
             {
-                csvText = request.downloadHandler.text;
-                Debug.Log("CardDeck: loaded cards from the Google Sheet.");
+                csv = request.downloadHandler.text;
+                Debug.Log("Cards loaded from the Google Sheet");
             }
             else
             {
-                Debug.LogWarning("CardDeck: Google Sheet failed (" + request.error + "), using the local CSV.");
+                Debug.LogWarning("Google Sheet failed, using the local CSV: " + request.error);
             }
-            request.Dispose();
         }
 
-        if (csvText == "")
+        if (csv == "")
         {
-            TextAsset localFile = Resources.Load<TextAsset>("cards");
-            csvText = localFile.text;
-            Debug.Log("CardDeck: loaded cards from Resources/cards.csv.");
+            csv = Resources.Load<TextAsset>("cards").text;
         }
 
-        ReadCsv(csvText);
-    }
-
-    // Splits the CSV into lines, then each line into columns, and makes one CardData per line.
-    // Card text must not contain commas, because a comma starts a new column.
-    private void ReadCsv(string csvText)
-    {
+        // One line per card, skip the header. Card text must not contain commas.
         cards.Clear();
-        string[] lines = csvText.Split('\n');
-
-        // Start at 1 to skip the header row.
+        string[] lines = csv.Split('\n');
         for (int i = 1; i < lines.Length; i++)
         {
-            string line = lines[i].Trim();
-            if (line == "")
-            {
-                continue;
-            }
+            string[] c = lines[i].Trim().Split(',');
+            if (c.Length < 18) continue;
 
-            string[] columns = line.Split(',');
-            if (columns.Length < 21)
-            {
-                Debug.LogWarning("CardDeck: line " + i + " has too few columns, skipped.");
-                continue;
-            }
-
-            cards.Add(new CardData(columns));
+            CardData card = new CardData();
+            card.id = c[0];
+            card.day = c[1];
+            card.category = c[2];
+            card.title = c[3];
+            card.text = c[4];
+            card.leftText = c[5];
+            card.rightText = c[6];
+            card.leftMoney = int.Parse(c[7]);
+            card.leftMood = int.Parse(c[8]);
+            card.leftHealth = int.Parse(c[9]);
+            card.rightMoney = int.Parse(c[10]);
+            card.rightMood = int.Parse(c[11]);
+            card.rightHealth = int.Parse(c[12]);
+            card.isWant = c[13] == "yes";
+            card.icon = c[14];
+            card.itemName = c[15];
+            card.withdraw = int.Parse(c[16]);
+            card.onlyAfter = c[17];
+            cards.Add(card);
         }
-
-        Debug.Log("CardDeck: " + cards.Count + " cards ready.");
     }
 }
