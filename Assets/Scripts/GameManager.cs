@@ -25,10 +25,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject gamePanel;
     [SerializeField] private GameObject endPanel;
 
-    [Header("Text")]
-    [SerializeField] private TMP_Text moodText;
-    [SerializeField] private TMP_Text moneyText;
-    [SerializeField] private TMP_Text healthText;
+    [Header("UI")]
+    [SerializeField] private StatBars statBars;
     [SerializeField] private TMP_Text endText;
 
     private Player player;
@@ -89,7 +87,7 @@ public class GameManager : MonoBehaviour
         spendByCategory.Clear();
 
         ShowPanel(gamePanel);
-        UpdateStatText();
+        statBars.ShowStats(player);
         ShowNextCard();
     }
 
@@ -121,7 +119,7 @@ public class GameManager : MonoBehaviour
         float decisionTime = Time.time - cardShownTime;
 
         int moneyChange = ApplyChoice(card, pickedRight);
-        UpdateStatText();
+        statBars.ShowStats(player);
 
         string side = "L";
         if (pickedRight)
@@ -148,20 +146,18 @@ public class GameManager : MonoBehaviour
     // Changes the player's stats for this choice. Returns the money change, for the metrics.
     private int ApplyChoice(CardData card, bool pickedRight)
     {
-        int moneyChange = card.GetMoneyChange(pickedRight);
+        int moneyChange = WorkOutMoneyChange(card, pickedRight);
 
         // The help card: the teacher helps in a way that fits how the week went.
         if (card.GetCardType() == "help" && pickedRight)
         {
             askedForHelp = true;
-            if (player.GetWantsSpent() <= HelpWantsLimit)
+            if (moneyChange > 0)
             {
-                moneyChange = HelpBonus;
                 helpMessage = "Your teacher helps with $" + HelpBonus + ".";
             }
             else
             {
-                moneyChange = 0;
                 helpMessage = "Let's plan your budget together.";
             }
         }
@@ -202,6 +198,37 @@ public class GameManager : MonoBehaviour
         }
 
         return moneyChange;
+    }
+
+    // The money a choice gives or costs. Only the help card is special:
+    // the teacher gives $30 if wants stayed low, otherwise no money (a budget plan instead).
+    private int WorkOutMoneyChange(CardData card, bool pickedRight)
+    {
+        if (card.GetCardType() == "help" && pickedRight)
+        {
+            if (player.GetWantsSpent() <= HelpWantsLimit)
+            {
+                return HelpBonus;
+            }
+            return 0;
+        }
+        return card.GetMoneyChange(pickedRight);
+    }
+
+    // Called by Card while it is dragged far enough to one side.
+    public void PreviewChoice(bool pickedRight)
+    {
+        CardData card = deck.GetCard(cardIndex);
+        int moodChange = card.GetMoodChange(pickedRight);
+        int moneyChange = WorkOutMoneyChange(card, pickedRight);
+        int healthChange = card.GetHealthChange(pickedRight);
+        statBars.ShowPreview(player, moodChange, moneyChange, healthChange);
+    }
+
+    // Called by Card when it goes back to the middle.
+    public void CancelPreview()
+    {
+        statBars.ShowStats(player);
     }
 
     // Checks the card's Trigger and Chance columns.
@@ -310,13 +337,6 @@ public class GameManager : MonoBehaviour
         {
             spendByCategory[category] = amount;
         }
-    }
-
-    private void UpdateStatText()
-    {
-        moodText.text = "Mood " + player.GetMood();
-        moneyText.text = "Money $" + player.GetMoney();
-        healthText.text = "Health " + player.GetHealth();
     }
 
     // Turns on one panel and turns off the others.
