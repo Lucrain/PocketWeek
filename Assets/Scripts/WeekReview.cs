@@ -29,12 +29,7 @@ public class WeekReview : MonoBehaviour
     [SerializeField] private float secondsPerSlice = 0.3f;
 
     [Header("Let go")]
-    [SerializeField] private Image[] categoryRows;
-    [SerializeField] private TMP_Text[] categoryAmounts;
-    [SerializeField] private Sprite rowClosed, rowOpen;
-    [SerializeField] private GameObject itemsPanel;
-    [SerializeField] private TMP_Text panelHeader;
-    [SerializeField] private RectTransform[] itemRows;
+    [SerializeField] private RectTransform[] itemRows;   // one row per thing bought
     [SerializeField] private Image[] itemIcons;
     [SerializeField] private TMP_Text[] itemNames, itemAmounts;
     [SerializeField] private Sprite[] icons;
@@ -45,10 +40,8 @@ public class WeekReview : MonoBehaviour
     private List<Spend> spends;
     private int[] categoryTotals = new int[4];
     private int budget;
-    private int openCategory;
     private int itemsLetGo;
-    private int[] rowSpend = new int[4];        // which spend each item row shows
-    private Vector2[] rowStart = new Vector2[4];
+    private Vector2[] rowStart = new Vector2[6];
     private int dragging = -1;                   // the row being dragged, -1 = none
 
     public int GetItemsLetGo() { return itemsLetGo; }
@@ -141,55 +134,34 @@ public class WeekReview : MonoBehaviour
     public void ShowLetGo(int dayBudget)
     {
         budget = dayBudget;
-        openCategory = -1;
-        itemsPanel.SetActive(false);
         RefreshLetGo();
     }
 
-    // Called by a category row's button (index into Categories).
-    public void ShowCategory(int c)
-    {
-        openCategory = c;
-        itemsPanel.SetActive(true);
-        panelHeader.text = Categories[c].ToUpper() + " · TODAY";
-
-        int row = 0;
-        for (int i = 0; i < spends.Count && row < itemRows.Length; i++)
-        {
-            if (spends[i].category != Categories[c]) continue;
-            rowSpend[row] = i;
-            itemNames[row].text = spends[i].name;
-            itemAmounts[row].text = "$" + spends[i].amount;
-            itemIcons[row].sprite = FindIcon(spends[i].icon);
-            itemIcons[row].enabled = itemIcons[row].sprite != null;
-            row++;
-        }
-        for (int r = 0; r < itemRows.Length; r++)
-        {
-            itemRows[r].gameObject.SetActive(r < row);
-            itemRows[r].anchoredPosition = rowStart[r];
-        }
-        RefreshLetGo();
-    }
-
-    // Removes the item on row r, then rebuilds the rows without it.
+    // Removes the item on row r, then redraws the list without it.
     public void LetGoOfRow(int r)
     {
-        spends.RemoveAt(rowSpend[r]);
+        spends.RemoveAt(r);
         itemsLetGo++;
-        ShowCategory(openCategory);
+        RefreshLetGo();
     }
 
+    // One row per thing bought today, with its icon and price.
     private void RefreshLetGo()
     {
-        CountCategories();
-        for (int c = 0; c < Categories.Length; c++)
+        for (int r = 0; r < itemRows.Length; r++)
         {
-            categoryRows[c].gameObject.SetActive(categoryTotals[c] > 0);
-            categoryAmounts[c].text = "$" + categoryTotals[c];
-            categoryRows[c].sprite = c == openCategory ? rowOpen : rowClosed;
+            bool used = r < spends.Count;
+            itemRows[r].gameObject.SetActive(used);
+            itemRows[r].anchoredPosition = rowStart[r];
+            if (!used) continue;
+
+            itemNames[r].text = spends[r].name;
+            itemAmounts[r].text = "$" + spends[r].amount;
+            itemIcons[r].sprite = FindIcon(spends[r].icon);
+            itemIcons[r].enabled = itemIcons[r].sprite != null;
         }
 
+        CountCategories();
         bool underBudget = GetTotal() <= budget;
         letGoTotal.text = "$" + GetTotal();
         letGoTotal.color = underBudget ? new Color(0.05f, 0.55f, 0.36f) : new Color(0.91f, 0.19f, 0.42f); // green or pink
@@ -200,7 +172,7 @@ public class WeekReview : MonoBehaviour
     // Drag an item row with the mouse. Drop it on the bin to let it go.
     private void Update()
     {
-        if (itemsPanel == null || !itemsPanel.activeInHierarchy || Mouse.current == null) return;
+        if (bin == null || !bin.gameObject.activeInHierarchy || Mouse.current == null) return;
         Vector2 mouse = Mouse.current.position.ReadValue();
 
         if (Mouse.current.leftButton.wasPressedThisFrame)

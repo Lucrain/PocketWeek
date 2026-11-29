@@ -21,6 +21,8 @@ public class CardData
     public string leftText;
     public int leftMood;
     public int leftMoney;
+    public string rightItem;   // what you bought, shown on the let go screen
+    public string leftItem;
 }
 
 // JsonUtility can't read a list on its own, so the cards sit inside this class.
@@ -38,18 +40,22 @@ public class CardDeck : MonoBehaviour
 
     private CardData[] cards;
 
-    // 1. Read the cards from Resources/cards.json.
-    // 2. Download the Google Sheet and use its mood and money numbers for any card it has.
-    public IEnumerator LoadCards()
+    // 1. Read the cards from Resources/cards.json straight away, so the game never waits.
+    // 2. Download the Google Sheet in the background and use its mood and money numbers.
+    private void Awake()
     {
         TextAsset file = Resources.Load<TextAsset>("cards");
         if (file == null)
         {
             Debug.LogError("Resources/cards.json is missing");
-            yield break;
+            return;
         }
         cards = JsonUtility.FromJson<CardList>(file.text).cards;
+        StartCoroutine(DownloadSheet());
+    }
 
+    private IEnumerator DownloadSheet()
+    {
         using (UnityWebRequest request = UnityWebRequest.Get(sheetUrl))
         {
             request.timeout = 5;

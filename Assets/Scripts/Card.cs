@@ -51,8 +51,7 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
             }
         }
 
-        rect.anchoredPosition = startPosition;
-        rect.localRotation = Quaternion.identity;
+        ResetCard();
         flying = false;
         canChoose = true;
     }
@@ -86,6 +85,11 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
         rect.anchoredPosition = startPosition + new Vector2(dragX, 0);
         rect.localRotation = Quaternion.Euler(0, 0, -dragX / 30f);
 
+        // The chip on the side you drag toward grows, up to 20% bigger at full swipe.
+        float pull = Mathf.Clamp01(Mathf.Abs(dragX) / swipeDistance);
+        leftChip.transform.localScale = Vector3.one * (dragX < 0 ? Mathf.Lerp(1f, 1.2f, pull) : 1f);
+        rightChip.transform.localScale = Vector3.one * (dragX > 0 ? Mathf.Lerp(1f, 1.2f, pull) : 1f);
+
         // Past half way, the stat bars show what this choice would do.
         if (dragX > swipeDistance / 2) GameManager.Instance.PreviewChoice(true);
         else if (dragX < -swipeDistance / 2) GameManager.Instance.PreviewChoice(false);
@@ -101,14 +105,23 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
         else if (dragX < -swipeDistance) Choose(false);
         else
         {
-            rect.anchoredPosition = startPosition;
-            rect.localRotation = Quaternion.identity;
+            ResetCard();
             GameManager.Instance.CancelPreview();
         }
     }
 
+    // Back to the middle, straight, with both chips at normal size.
+    private void ResetCard()
+    {
+        rect.anchoredPosition = startPosition;
+        rect.localRotation = Quaternion.identity;
+        leftChip.transform.localScale = Vector3.one;
+        rightChip.transform.localScale = Vector3.one;
+    }
+
     public void Choose(bool right)
     {
+        if (!canChoose) return;
         canChoose = false;
         choseRight = right;
         GameManager.Instance.ApplyChoice(right);  // stats change as the card flies away

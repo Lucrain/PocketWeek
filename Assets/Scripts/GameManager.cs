@@ -22,6 +22,8 @@ public class GameManager : MonoBehaviour
 
     [Header("Stat bars")]
     [SerializeField] private Image moodFill, moneyFill;
+    [SerializeField] private Image moodPreview, moneyPreview;   // sit behind the fills
+    [SerializeField] private Sprite gainSprite, lossSprite;
     [SerializeField] private TMP_Text moodText, moneyText, endText;
 
     [Header("Peel reward")]
@@ -30,7 +32,6 @@ public class GameManager : MonoBehaviour
 
     private Player player;
     private CardData currentCard;
-    private bool loaded;
     private string runId;
     private int runNumber;
     private List<Spend> spends = new List<Spend>();
@@ -48,17 +49,6 @@ public class GameManager : MonoBehaviour
     // Start and Try again buttons.
     public void StartDay()
     {
-        StartCoroutine(BeginDay());
-    }
-
-    private IEnumerator BeginDay()
-    {
-        if (!loaded)
-        {
-            yield return deck.LoadCards();
-            loaded = true;
-        }
-
         player = new Player();
         runNumber++;
         runId = System.Guid.NewGuid().ToString();
@@ -92,7 +82,7 @@ public class GameManager : MonoBehaviour
         if (money < 0)
         {
             Spend s = new Spend();
-            s.name = right ? currentCard.rightText : currentCard.leftText;
+            s.name = right ? currentCard.rightItem : currentCard.leftItem;
             s.icon = currentCard.icon;
             s.category = currentCard.category;
             s.amount = -money;
@@ -128,8 +118,8 @@ public class GameManager : MonoBehaviour
     {
         int money = right ? currentCard.rightMoney : currentCard.leftMoney;
         int mood = right ? currentCard.rightMood : currentCard.leftMood;
-        moneyFill.fillAmount = (player.GetMoney() + money) / 50f;
-        moodFill.fillAmount = (player.GetMood() + mood) / 100f;
+        ShowPreview(moneyFill, moneyPreview, player.GetMoney(), money, 50f);
+        ShowPreview(moodFill, moodPreview, player.GetMood(), mood, 100f);
     }
 
     public void CancelPreview()
@@ -137,8 +127,28 @@ public class GameManager : MonoBehaviour
         ShowStats();
     }
 
+    // Highlights the part of a bar that would change.
+    // Gain: a glow shows past the end of the fill. Loss: the fill shrinks and red stripes show what's lost.
+    private void ShowPreview(Image fill, Image preview, int value, int change, float max)
+    {
+        preview.gameObject.SetActive(change != 0);
+        if (change > 0)
+        {
+            preview.sprite = gainSprite;
+            preview.fillAmount = (value + change) / max;
+        }
+        else if (change < 0)
+        {
+            preview.sprite = lossSprite;
+            preview.fillAmount = value / max;
+            fill.fillAmount = (value + change) / max;
+        }
+    }
+
     private void ShowStats()
     {
+        moneyPreview.gameObject.SetActive(false);
+        moodPreview.gameObject.SetActive(false);
         moneyFill.fillAmount = player.GetMoney() / 50f;
         moodFill.fillAmount = player.GetMood() / 100f;
         moneyText.text = "MONEY $" + player.GetMoney();
