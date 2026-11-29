@@ -9,14 +9,17 @@ using UnityEngine.UI;
 // Each AddSlice adds the next category to a running total, then every slice is re-divided by that total.
 public class WeekReview : MonoBehaviour
 {
-    // One slice per category, in the same order as CardData.Categories.
-    // Each slice is an Image set to Filled, Radial 360, starting at the top, clockwise.
-    [SerializeField] private Image[] slices;
+    // One of each per category, in the same order as CardData.Categories.
+    // Slices and tabs are Images set to Filled, Radial 360, starting at the top, clockwise.
+    [SerializeField] private Image[] slices;               // the patterned slice
+    [SerializeField] private Image[] tabs;                 // the outer ring that makes the slice stick out
+    [SerializeField] private RectTransform[] labelBoxes;   // name tag + amount tag beside each slice
+    [SerializeField] private TMP_Text[] labelNames;
+    [SerializeField] private TMP_Text[] labelAmounts;
+    [SerializeField] private GameObject totalBadge;        // "$47 SPENT" in the middle
     [SerializeField] private TMP_Text totalText;
-    [SerializeField] private TMP_Text[] labels;           // one label per category, same order as slices
     [SerializeField] private PlayableDirector director;
-    [SerializeField] private float tabDistance = 14f;     // how far each slice sticks out from the centre
-    [SerializeField] private float labelDistance = 440f;  // how far each label sits from the centre
+    [SerializeField] private float labelDistance = 400f;   // how far each label sits from the centre
 
     private List<int> categoryIndexes = new List<int>(); // which categories were spent on
     private List<int> amounts = new List<int>();         // how much, same order
@@ -45,9 +48,10 @@ public class WeekReview : MonoBehaviour
         for (int i = 0; i < slices.Length; i++)
         {
             slices[i].enabled = false;
-            labels[i].text = "";
+            tabs[i].enabled = false;
+            labelBoxes[i].gameObject.SetActive(false);
         }
-        totalText.text = "";
+        totalBadge.SetActive(false);
 
         director.Play();
     }
@@ -65,7 +69,7 @@ public class WeekReview : MonoBehaviour
         RedrawSlices();
     }
 
-    // Called by the "ShowTotal" Signal at the end of the Timeline.
+    // Called by the "ShowTotal" Signal at the end of the Timeline: everything appears at once.
     public void ShowTotal()
     {
         // If there were more categories than AddSlice Signals, add the rest now.
@@ -74,39 +78,46 @@ public class WeekReview : MonoBehaviour
             AddSlice();
         }
 
+        totalBadge.SetActive(true);
         totalText.text = "$" + runningTotal;
 
         // Put each category's name and amount beside its own slice.
         float startAngle = 0f;
         for (int i = 0; i < amounts.Count; i++)
         {
+            int c = categoryIndexes[i];
             float share = (float)amounts[i] / runningTotal;
             float middleAngle = startAngle + share * 180f;
 
-            TMP_Text label = labels[categoryIndexes[i]];
-            label.text = CardData.Categories[categoryIndexes[i]].ToUpper() + "\n$" + amounts[i];
-            label.rectTransform.anchoredPosition = PointOnCircle(middleAngle, labelDistance);
+            labelBoxes[c].gameObject.SetActive(true);
+            // Labels sit on an oval (not a circle), so top and bottom labels stay on the 16:9 screen.
+            Vector2 labelPosition = PointOnCircle(middleAngle, labelDistance);
+            labelPosition.y = labelPosition.y * 0.7f;
+            labelBoxes[c].anchoredPosition = labelPosition;
+            labelNames[c].text = CardData.Categories[c].ToUpper();
+            labelAmounts[c].text = "$" + amounts[i];
 
             startAngle = startAngle + share * 360f;
         }
     }
 
-    // Each slice fills its share of the pie and starts where the slice before it ended.
+    // Each slice (and its tab ring) fills its share of the pie and starts where the one before it ended.
     private void RedrawSlices()
     {
         float startAngle = 0f;
         for (int i = 0; i < slicesShown; i++)
         {
-            Image slice = slices[categoryIndexes[i]];
+            int c = categoryIndexes[i];
             float share = (float)amounts[i] / runningTotal;
+            Quaternion rotation = Quaternion.Euler(0f, 0f, -startAngle); // minus = clockwise
 
-            slice.enabled = true;
-            slice.fillAmount = share;
-            slice.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -startAngle); // minus = clockwise
+            slices[c].enabled = true;
+            slices[c].fillAmount = share;
+            slices[c].rectTransform.localRotation = rotation;
 
-            // Push the slice out a little along its middle, so it sticks out like a tab.
-            float middleAngle = startAngle + share * 180f;
-            slice.rectTransform.anchoredPosition = PointOnCircle(middleAngle, tabDistance);
+            tabs[c].enabled = true;
+            tabs[c].fillAmount = share;
+            tabs[c].rectTransform.localRotation = rotation;
 
             startAngle = startAngle + share * 360f;
         }

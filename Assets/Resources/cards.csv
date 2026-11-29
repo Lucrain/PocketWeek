@@ -1,8 +1,8 @@
-Id,Day,Category,Type,Text,LeftText,RightText,LeftMoney,LeftMood,LeftHealth,RightMoney,RightMood,RightHealth,IsWant,Trigger,Chance,FollowUp,Icon,Withdraw
-fas,Monday,Food & Drinks,choice,Canteen lunch is covered by FAS,Skip it,Eat,0,0,-2,0,0,2,no,,100,,lunch,0
-bbt,Tuesday,Food & Drinks,choice,Friends ask you to get bubble tea,Skip,Go $4,0,-1,0,-4,2,0,yes,,100,,tea,0
-data,Wednesday,Phone & Bills,choice,Your mobile data runs out,Use school Wi-Fi,Top up $10,0,-1,0,-10,0,0,no,,100,,phone,0
-kbbq,Thursday,Entertainment,choice,Friends are going for KBBQ,Suggest a free plan,Go $25,0,2,0,-25,3,0,yes,,100,,kbbq,0
-sick,Friday,Health,choice,What if you feel sick?,Home meds $3,Polyclinic $8,-3,0,0,-8,0,3,no,,100,,sick,0
-worse,Saturday,Health,deficit,You got worse. The clinic costs $30.,Tough it out,Use Streak Shield,0,-2,-20,-30,-2,0,no,After:sick:L,100,,clinic,25
-teacher,Sunday,Health,help,Tell your form teacher?,Keep quiet,Yes,0,0,0,30,0,0,no,StatAtZero,100,,help,0
+Id,Day,Category,Type,Text,LeftText,RightText,LeftMoney,LeftMood,LeftHealth,RightMoney,RightMood,RightHealth,IsWant,Trigger,Chance,FollowUp,Icon,Withdraw,Title,ItemName
+fas,Monday,Food & Drinks,choice,The canteen lunch is covered by FAS today.,Skip it,Eat lunch,0,0,-2,0,0,2,no,,100,,bowl,0,FAS LUNCH,FAS lunch
+bbt,Tuesday,Food & Drinks,choice,Friends are heading out for bubble tea after school.,Skip,Go along,0,-1,0,-4,2,0,yes,,100,,tea,0,BUBBLE TEA RUN,Bubble tea
+data,Wednesday,Phone & Bills,choice,Your mobile data just ran out.,Use school Wi-Fi,Top up,0,-1,0,-10,0,0,no,,100,,phone,0,DATA RAN OUT,Data top-up
+kbbq,Thursday,Food & Drinks,choice,Your friends are trying the new KBBQ place for a birthday. Coming?,Skip & send wishes,Join them,0,2,0,-25,3,0,yes,,100,,grill,0,BIRTHDAY KBBQ,KBBQ dinner
+sick,Friday,Health,choice,You wake up with a fever.,Home meds,Polyclinic,-3,0,0,-8,0,3,no,,100,,pill,0,FEELING SICK,Medicine
+worse,Saturday,Health,deficit,The clinic visit costs $30.,Tough it out,Use Streak Shield,0,-2,-20,-30,-2,0,no,After:sick:L,100,,clinic,25,YOU GOT WORSE,Clinic visit
+teacher,Sunday,Health,help,Things are tough. Tell your form teacher?,Keep quiet,Yes,0,0,0,30,0,0,no,StatAtZero,100,,help,0,ASK FOR HELP?,

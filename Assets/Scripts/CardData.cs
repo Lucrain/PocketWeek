@@ -27,6 +27,8 @@ public class CardData
     private string followUp;  // id of the card that comes next (for the full game)
     private string icon;      // item sticker name, e.g. "tea" uses the sprite Item_tea
     private int withdraw;     // money taken from savings with a Streak Shield (right choice only)
+    private string title;     // big heading on the card, e.g. "BIRTHDAY KBBQ"
+    private string itemName;  // short name on the let go screen, e.g. "KBBQ dinner"
 
     // Builds a card from one line of the CSV, already split into columns.
     // The column order must match the header row of cards.csv.
@@ -51,6 +53,8 @@ public class CardData
         followUp = columns[16];
         icon = columns[17];
         withdraw = ReadNumber(columns[18], 0);
+        title = columns[19];
+        itemName = columns[20];
     }
 
     public string GetId() { return id; }
@@ -63,6 +67,8 @@ public class CardData
     public int GetChance() { return chance; }
     public string GetFollowUp() { return followUp; }
     public string GetIcon() { return icon; }
+    public string GetTitle() { return title; }
+    public string GetItemName() { return itemName; }
 
     // Only the right choice can use a Streak Shield, so the left choice never withdraws.
     public int GetWithdraw(bool pickedRight)

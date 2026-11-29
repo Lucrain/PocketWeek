@@ -229,11 +229,16 @@ public class GameManager : MonoBehaviour
             int spent = -moneyChange;
             player.SubtractMoney(spent);
             AddCategorySpend(card.GetCategory(), spent);
-            spends.Add(new SpendItem(card.GetIcon(), spent, card.GetCategory(), card.GetIsWant()));
+            spends.Add(new SpendItem(card.GetItemName(), card.GetIcon(), spent, card.GetCategory(), card.GetIsWant()));
             if (card.GetIsWant())
             {
                 player.AddWantsSpent(spent);
             }
+        }
+        else if (pickedRight && card.GetItemName() != "")
+        {
+            // A free item (like the FAS lunch) still shows on the let go screen as FREE.
+            spends.Add(new SpendItem(card.GetItemName(), card.GetIcon(), 0, card.GetCategory(), card.GetIsWant()));
         }
 
         int moodChange = card.GetMoodChange(pickedRight);

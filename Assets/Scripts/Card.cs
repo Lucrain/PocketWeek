@@ -15,6 +15,7 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
 
     [Header("Text")]
     [SerializeField] private TMP_Text dayText;
+    [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text cardText;
     [SerializeField] private TMP_Text leftChoiceText;
     [SerializeField] private TMP_Text rightChoiceText;
@@ -41,10 +42,10 @@ public class Card : MonoBehaviour, IDragHandler, IEndDragHandler
     {
         data = newData;
         dayText.text = data.GetDay().ToUpper();
+        titleText.text = data.GetTitle();
         cardText.text = data.GetText();
-        // "\n" puts the arrow on its own line above the choice.
-        leftChoiceText.text = "←\n" + data.GetChoiceText(false).ToUpper();
-        rightChoiceText.text = "→\n" + data.GetChoiceText(true).ToUpper();
+        leftChoiceText.text = data.GetChoiceText(false).ToUpper();   // the chip art already has the arrows
+        rightChoiceText.text = data.GetChoiceText(true).ToUpper();
 
         // The help card has its own purple card art.
         if (data.GetCardType() == "help")

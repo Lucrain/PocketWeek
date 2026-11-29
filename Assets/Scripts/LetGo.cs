@@ -4,22 +4,36 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // "What could you have let go of?" Only shown when the week went over budget.
-// The player taps a category to see its items, then drags items into the bin
+// The player taps a category row to open its items, then drags items into the bin
 // until the total is back under the budget.
 public class LetGo : MonoBehaviour
 {
-    [SerializeField] private Button[] categoryButtons;   // one per category, same order as CardData.Categories
-    [SerializeField] private TMP_Text[] categoryLabels;  // the text on each button
-    [SerializeField] private LetGoItem[] itemSlots;      // fixed slots for the open category's items
+    [Header("Category rows (one per category, same order as CardData.Categories)")]
+    [SerializeField] private Image[] categoryRows;
+    [SerializeField] private TMP_Text[] categoryNames;
+    [SerializeField] private TMP_Text[] categoryAmounts;
+    [SerializeField] private Sprite closedRowSprite;
+    [SerializeField] private Sprite openRowSprite;
+
+    [Header("Items panel")]
+    [SerializeField] private GameObject itemsPanel;
+    [SerializeField] private TMP_Text panelHeader;
+    [SerializeField] private LetGoItem[] itemRows;     // fixed rows for the open category's items
+    [SerializeField] private Sprite[] iconSprites;     // all Item_ sprites, matched by name
+
+    [Header("Bin and totals")]
     [SerializeField] private RectTransform bin;
     [SerializeField] private TMP_Text totalText;
-    [SerializeField] private TMP_Text doneText;          // "That's your budget back."
+    [SerializeField] private TMP_Text budgetText;
+    [SerializeField] private Color overBudgetColor;
+    [SerializeField] private Color underBudgetColor;
+    [SerializeField] private GameObject budgetBackBanner;
     [SerializeField] private GameObject nextButton;
-    [SerializeField] private Sprite[] iconSprites;       // all Item_ sprites, matched by name
 
     private List<SpendItem> spends = new List<SpendItem>(); // items not let go of yet
     private int budget;
     private int total;
+    private int openCategory;
 
     // Called by GameManager after the week review, only if the player went over budget.
     public void Show(List<SpendItem> weekSpends, int weekBudget)
@@ -32,26 +46,37 @@ public class LetGo : MonoBehaviour
             total = total + weekSpends[i].GetAmount();
         }
         budget = weekBudget;
+        openCategory = -1;
 
-        doneText.text = "";
+        budgetBackBanner.SetActive(false);
         nextButton.SetActive(false);
-        HideItems();
+        itemsPanel.SetActive(false);
         RefreshCategories();
         RefreshTotal();
     }
 
-    // Called by a category button. The int is the category's index in CardData.Categories.
+    // Called by a category row's button. The int is the category's index in CardData.Categories.
     public void ShowCategory(int categoryIndex)
     {
-        HideItems();
+        openCategory = categoryIndex;
+        RefreshCategories();
+
         string category = CardData.Categories[categoryIndex];
-        int slot = 0;
+        itemsPanel.SetActive(true);
+        panelHeader.text = category.ToUpper() + " · THIS WEEK";
+
+        for (int i = 0; i < itemRows.Length; i++)
+        {
+            itemRows[i].gameObject.SetActive(false);
+        }
+
+        int row = 0;
         for (int i = 0; i < spends.Count; i++)
         {
-            if (spends[i].GetCategory() == category && slot < itemSlots.Length)
+            if (spends[i].GetCategory() == category && row < itemRows.Length)
             {
-                itemSlots[slot].Setup(this, spends[i], FindIcon(spends[i].GetIcon()));
-                slot = slot + 1;
+                itemRows[row].Setup(this, spends[i], FindIcon(spends[i].GetIcon()));
+                row = row + 1;
             }
         }
     }
@@ -63,52 +88,66 @@ public class LetGo : MonoBehaviour
     }
 
     // Called by LetGoItem when it is dropped on the bin.
-    public void LetGoOf(LetGoItem itemSlot)
+    public void LetGoOf(LetGoItem itemRow)
     {
-        SpendItem item = itemSlot.GetItem();
+        SpendItem item = itemRow.GetItem();
         spends.Remove(item);
         total = total - item.GetAmount();
-        itemSlot.gameObject.SetActive(false);
+        itemRow.gameObject.SetActive(false);
 
         RefreshCategories();
         RefreshTotal();
 
         if (total <= budget)
         {
-            doneText.text = "That's your budget back.";
+            budgetBackBanner.SetActive(true);
             nextButton.SetActive(true);
         }
     }
 
-    // Shows each category that still has spending, with its amount.
+    // Shows each category that still has items, with its amount. The open one is sunflower yellow.
     private void RefreshCategories()
     {
         for (int c = 0; c < CardData.Categories.Length; c++)
         {
             int categoryTotal = 0;
+            int itemCount = 0;
             for (int i = 0; i < spends.Count; i++)
             {
                 if (spends[i].GetCategory() == CardData.Categories[c])
                 {
                     categoryTotal = categoryTotal + spends[i].GetAmount();
+                    itemCount = itemCount + 1;
                 }
             }
 
-            categoryButtons[c].gameObject.SetActive(categoryTotal > 0);
-            categoryLabels[c].text = CardData.Categories[c].ToUpper() + "   $" + categoryTotal;
+            categoryRows[c].gameObject.SetActive(itemCount > 0);
+            categoryNames[c].text = CardData.Categories[c].ToUpper();
+            categoryAmounts[c].text = "$" + categoryTotal;
+
+            if (c == openCategory)
+            {
+                categoryRows[c].sprite = openRowSprite;
+            }
+            else
+            {
+                categoryRows[c].sprite = closedRowSprite;
+            }
         }
     }
 
+    // Pink while over budget, green once back under.
     private void RefreshTotal()
     {
-        totalText.text = "$" + total + " / $" + budget;
-    }
-
-    private void HideItems()
-    {
-        for (int i = 0; i < itemSlots.Length; i++)
+        totalText.text = "$" + total;
+        budgetText.text = "/ $" + budget;
+        if (total > budget)
         {
-            itemSlots[i].gameObject.SetActive(false);
+            totalText.color = overBudgetColor;
+        }
+        else
+        {
+            totalText.color = underBudgetColor;
         }
     }
 
