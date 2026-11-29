@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Playables;
 
 // Runs one What If week: title > 7 cards > end screen.
 // It owns the Player, asks CardDeck for cards, and tells MetricsSender about each swipe.
@@ -29,6 +31,12 @@ public class GameManager : MonoBehaviour
     [SerializeField] private StatBars statBars;
     [SerializeField] private TMP_Text endText;
 
+    [Header("Animation")]
+    [SerializeField] private PlayableDirector swipeDirector;    // plays the swipe Timelines
+    [SerializeField] private PlayableAsset swipeLeftTimeline;
+    [SerializeField] private PlayableAsset swipeRightTimeline;
+    [SerializeField] private CinemachineImpulseSource screenShake;
+
     private Player player;
     private bool cardsLoaded;
     private int cardIndex;
@@ -37,6 +45,8 @@ public class GameManager : MonoBehaviour
     private int runNumber;
     private bool askedForHelp;
     private string helpMessage;
+    private bool pendingRight;         // the choice waiting for the swipe Timeline's Signal
+    private float pendingDecisionTime;
     private List<string> choicesMade = new List<string>();                         // e.g. "sick:L"
     private Dictionary<string, int> spendByCategory = new Dictionary<string, int>(); // for the week review pie
 
@@ -48,6 +58,9 @@ public class GameManager : MonoBehaviour
             return;
         }
         Instance = this;
+
+        // When a swipe Timeline finishes, show the next card.
+        swipeDirector.stopped += OnSwipeFinished;
     }
 
     private void Start()
@@ -107,28 +120,51 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        cardView.Show(deck.GetCard(cardIndex));
+        CardData card = deck.GetCard(cardIndex);
+        cardView.Show(card);
         cardShownTime = Time.time;
+
+        // A deficit card ("Got worse") lands with a screen shake.
+        if (card.GetCardType() == "deficit")
+        {
+            screenShake.GenerateImpulse();
+        }
     }
 
     // Called by Card when the player picks left or right.
-    // Later: this will play the swipe Timeline, and a Signal on it will apply the stats.
+    // It plays the swipe Timeline. The Timeline's Signal then calls ApplyPendingChoice.
     public void OnCardChosen(bool pickedRight)
     {
-        CardData card = deck.GetCard(cardIndex);
-        float decisionTime = Time.time - cardShownTime;
+        pendingRight = pickedRight;
+        pendingDecisionTime = Time.time - cardShownTime;
 
-        int moneyChange = ApplyChoice(card, pickedRight);
+        if (pickedRight)
+        {
+            swipeDirector.playableAsset = swipeRightTimeline;
+        }
+        else
+        {
+            swipeDirector.playableAsset = swipeLeftTimeline;
+        }
+        swipeDirector.Play();
+    }
+
+    // Called by the "ApplyChoice" Signal on the swipe Timelines (set up in the Signal Receiver).
+    public void ApplyPendingChoice()
+    {
+        CardData card = deck.GetCard(cardIndex);
+
+        int moneyChange = ApplyChoice(card, pendingRight);
         statBars.ShowStats(player);
 
         string side = "L";
-        if (pickedRight)
+        if (pendingRight)
         {
             side = "R";
         }
         choicesMade.Add(card.GetId() + ":" + side);
 
-        SendSwipe(card, pickedRight, moneyChange, decisionTime);
+        SendSwipe(card, pendingRight, moneyChange, pendingDecisionTime);
 
         // If a stat hits 0, jump straight to the help card (unless this was the help card).
         if (player.HasStatAtZero() && card.GetCardType() != "help")
@@ -139,7 +175,11 @@ public class GameManager : MonoBehaviour
                 cardIndex = helpIndex - 1; // ShowNextCard adds 1
             }
         }
+    }
 
+    // The swipe Timeline has finished, so the card is off screen.
+    private void OnSwipeFinished(PlayableDirector director)
+    {
         ShowNextCard();
     }
 
