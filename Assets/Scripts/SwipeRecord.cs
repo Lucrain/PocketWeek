@@ -15,6 +15,7 @@ public class SwipeRecord
     public int health;
     public int wantsSpent;
     public bool askedForHelp;
+    public bool usedShield;     // took money from savings with a Streak Shield
     public float decisionTime;  // seconds from the card showing to the swipe
     public int runNumber;
     public bool isEnd;

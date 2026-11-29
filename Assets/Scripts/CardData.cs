@@ -22,10 +22,11 @@ public class CardData
     private int rightMood;
     private int rightHealth;
     private bool isWant;
-    private string trigger;   // empty, "LowHealth", "LowMoney" or "After:cardId:L/R"
+    private string trigger;   // empty, "LowHealth", "LowMoney", "StatAtZero" or "After:cardId:L/R"
     private int chance;       // 0 to 100, how likely the card is to show when its trigger is met
     private string followUp;  // id of the card that comes next (for the full game)
     private string icon;      // item sticker name, e.g. "tea" uses the sprite Item_tea
+    private int withdraw;     // money taken from savings with a Streak Shield (right choice only)
 
     // Builds a card from one line of the CSV, already split into columns.
     // The column order must match the header row of cards.csv.
@@ -49,6 +50,7 @@ public class CardData
         chance = ReadNumber(columns[15], 100);
         followUp = columns[16];
         icon = columns[17];
+        withdraw = ReadNumber(columns[18], 0);
     }
 
     public string GetId() { return id; }
@@ -61,6 +63,13 @@ public class CardData
     public int GetChance() { return chance; }
     public string GetFollowUp() { return followUp; }
     public string GetIcon() { return icon; }
+
+    // Only the right choice can use a Streak Shield, so the left choice never withdraws.
+    public int GetWithdraw(bool pickedRight)
+    {
+        if (pickedRight) { return withdraw; }
+        return 0;
+    }
 
     // pickedRight is true for a right swipe, false for a left swipe.
     public string GetChoiceText(bool pickedRight)

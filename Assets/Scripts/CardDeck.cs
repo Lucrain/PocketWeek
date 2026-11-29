@@ -86,7 +86,7 @@ public class CardDeck : MonoBehaviour
             }
 
             string[] columns = line.Split(',');
-            if (columns.Length < 18)
+            if (columns.Length < 19)
             {
                 Debug.LogWarning("CardDeck: line " + i + " has too few columns, skipped.");
                 continue;

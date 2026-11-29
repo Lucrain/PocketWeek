@@ -50,6 +50,7 @@ public class GameManager : MonoBehaviour
     private string sessionId;
     private int runNumber;
     private bool askedForHelp;
+    private bool usedShield;           // true once the player used a Streak Shield this week
     private string helpMessage;
     private bool pendingRight;         // the choice waiting for the swipe Timeline's Signal
     private float pendingDecisionTime;
@@ -102,6 +103,7 @@ public class GameManager : MonoBehaviour
         runNumber = runNumber + 1;
         cardIndex = -1;
         askedForHelp = false;
+        usedShield = false;
         helpMessage = "";
         choicesMade.Clear();
         spendByCategory.Clear();
@@ -210,6 +212,14 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        // A Streak Shield takes money out of savings first, so the player can pay.
+        int withdraw = card.GetWithdraw(pickedRight);
+        if (withdraw > 0)
+        {
+            player.AddMoney(withdraw);
+            usedShield = true;
+        }
+
         if (moneyChange > 0)
         {
             player.AddMoney(moneyChange);
@@ -269,7 +279,7 @@ public class GameManager : MonoBehaviour
     {
         CardData card = deck.GetCard(cardIndex);
         int moodChange = card.GetMoodChange(pickedRight);
-        int moneyChange = WorkOutMoneyChange(card, pickedRight);
+        int moneyChange = WorkOutMoneyChange(card, pickedRight) + card.GetWithdraw(pickedRight);
         int healthChange = card.GetHealthChange(pickedRight);
         statBars.ShowPreview(player, moodChange, moneyChange, healthChange);
     }
@@ -297,6 +307,11 @@ public class GameManager : MonoBehaviour
         else if (trigger == "LowMoney")
         {
             triggerMet = player.GetMoney() < 15;
+        }
+        else if (trigger == "StatAtZero")
+        {
+            // The help card: only shows when a stat runs out.
+            triggerMet = player.HasStatAtZero();
         }
         else if (trigger.StartsWith("After:"))
         {
@@ -407,6 +422,7 @@ public class GameManager : MonoBehaviour
         record.health = player.GetHealth();
         record.wantsSpent = player.GetWantsSpent();
         record.askedForHelp = askedForHelp;
+        record.usedShield = usedShield;
         return record;
     }
 
