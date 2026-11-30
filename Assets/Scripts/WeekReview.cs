@@ -113,8 +113,8 @@ public class WeekReview : MonoBehaviour
             tabs[c].enabled = true;
             slices[c].fillAmount = share;
             tabs[c].fillAmount = share;
+            // The tab is a child of its slice, so turning the slice turns the tab with it.
             slices[c].transform.localRotation = Quaternion.Euler(0, 0, -angle);
-            tabs[c].transform.localRotation = Quaternion.Euler(0, 0, -angle);
             angle += share * 360;
         }
     }
