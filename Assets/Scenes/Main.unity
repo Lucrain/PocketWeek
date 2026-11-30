@@ -2020,6 +2020,18 @@ PrefabInstance:
 '
       objectReference: {fileID: 0}
     - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.b
+      value: 0.38
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.g
+      value: 0.13
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.r
+      value: 0.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4292733939
       objectReference: {fileID: 0}
@@ -4973,7 +4985,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1316541197}
         m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
-        m_MethodName: StartDay
+        m_MethodName: GoHome
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -8902,6 +8914,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 817153625}
     m_Modifications:
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.b
+      value: 0.38
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.g
+      value: 0.13
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor.r
+      value: 0.09
+      objectReference: {fileID: 0}
     - target: {fileID: 6505797592988332726, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5

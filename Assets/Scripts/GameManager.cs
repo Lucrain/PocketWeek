@@ -46,7 +46,13 @@ public class GameManager : MonoBehaviour
         ShowPanel(titlePanel);
     }
 
-    // Start and Try again buttons.
+    // Try again button: back to the title screen.
+    public void GoHome()
+    {
+        ShowPanel(titlePanel);
+    }
+
+    // Start button.
     public void StartDay()
     {
         player = new Player();
