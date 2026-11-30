@@ -10,7 +10,6 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance;
 
     private const int DailyBudget = 10;
-    private const int FirstCard = 200;
 
     [Header("Parts")]
     [SerializeField] private CardDeck deck;
@@ -60,7 +59,7 @@ public class GameManager : MonoBehaviour
 
         ShowPanel(gamePanel);
         ShowStats();
-        ShowCard(FirstCard);
+        ShowCard(deck.GetFirstCardID());
     }
 
     private void ShowCard(int id)

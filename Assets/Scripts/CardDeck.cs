@@ -1,11 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// One card. Same columns as the Google Sheet.
+// One card: one row of the card sheet.
 // cardType: 0 = event card (any swipe continues), 1 = choice card.
-// Right swipe = true choice, left swipe = false choice.
-[System.Serializable]
+// Right swipe = the "right" columns, left swipe = the "left" columns.
 public class CardData
 {
     public int cardID;
@@ -15,42 +15,38 @@ public class CardData
     public string category;
     public string icon;
     public string cardDescription;
+
     public string rightText;
     public int rightMood;
     public int rightMoney;
+    public string rightItem;   // what you bought, shown on the let go screen
+    public int nextIfRight;    // the card that comes next, -1 = end of the day
+
     public string leftText;
     public int leftMood;
     public int leftMoney;
-    public string rightItem;   // what you bought, shown on the let go screen
     public string leftItem;
+    public int nextIfLeft;
 }
 
-// JsonUtility can't read a list on its own, so the cards sit inside this class.
-[System.Serializable]
-public class CardList
-{
-    public CardData[] cards;
-}
-
-// Holds the cards and decides which card comes next.
+// Reads all the cards from the card sheet (CSV).
+// The game starts with the copy in Resources/cards.csv, then downloads the
+// Google Sheet and uses that instead, so the sheet can change the game without a new build.
 public class CardDeck : MonoBehaviour
 {
-    // The Google Sheet as CSV. Change a mood or money number there and press Play.
-    [SerializeField] private string sheetUrl = "https://docs.google.com/spreadsheets/d/1NLg818hQQd9OpDek1-K8_-wDftCvfEkDKnMUrbj2CNk/export?format=csv";
+    [SerializeField] private string sheetUrl = "https://docs.google.com/spreadsheets/d/1zb0WFn_H2a1lsjG6ll-NcnVUmiPPcVrlAAYT9hytmik/export?format=csv";
 
-    private CardData[] cards;
+    private List<CardData> cards = new List<CardData>();
 
-    // 1. Read the cards from Resources/cards.json straight away, so the game never waits.
-    // 2. Download the Google Sheet in the background and use its mood and money numbers.
     private void Awake()
     {
         TextAsset file = Resources.Load<TextAsset>("cards");
         if (file == null)
         {
-            Debug.LogError("Resources/cards.json is missing");
+            Debug.LogError("Resources/cards.csv is missing");
             return;
         }
-        cards = JsonUtility.FromJson<CardList>(file.text).cards;
+        cards = ReadCsv(file.text);
         StartCoroutine(DownloadSheet());
     }
 
@@ -63,63 +59,83 @@ public class CardDeck : MonoBehaviour
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogWarning("Google Sheet not reached, using cards.json only: " + request.error);
+                Debug.LogWarning("Google Sheet not reached, using the local cards.csv: " + request.error);
                 yield break;
             }
 
-            // Sheet columns: cardID, cardName, cardType, cardDescription, cardChoiceT, statMood, statMoney, cardChoiceF, statMood, statMoney
-            // (keep commas out of the description, or the columns shift)
-            string[] lines = request.downloadHandler.text.Split('\n');
-            for (int i = 2; i < lines.Length; i++)   // skip the 2 header rows
+            List<CardData> sheetCards = ReadCsv(request.downloadHandler.text);
+            if (sheetCards.Count > 0)
             {
-                string[] cell = lines[i].Trim().Split(',');
-                int id;
-                if (cell.Length < 10 || !int.TryParse(cell[0], out id)) continue;
-
-                CardData card = GetCard(id);
-                if (card == null) continue;
-                int.TryParse(cell[5], out card.rightMood);
-                int.TryParse(cell[6], out card.rightMoney);
-                int.TryParse(cell[8], out card.leftMood);
-                int.TryParse(cell[9], out card.leftMoney);
-                Debug.Log("Google Sheet updated card " + id);
+                cards = sheetCards;
+                Debug.Log("Loaded " + cards.Count + " cards from the Google Sheet");
             }
         }
     }
 
+    // One card per line, columns in the same order as the header row.
+    // Keep commas out of the text cells, or the columns shift.
+    private List<CardData> ReadCsv(string csv)
+    {
+        List<CardData> list = new List<CardData>();
+        string[] lines = csv.Split('\n');
+
+        for (int i = 1; i < lines.Length; i++)   // line 0 is the header
+        {
+            string[] cell = lines[i].Trim().Split(',');
+            int id;
+            if (cell.Length < 17 || !int.TryParse(cell[0], out id)) continue;
+
+            CardData card = new CardData();
+            card.cardID = id;
+            card.cardName = cell[1];
+            card.cardType = ToInt(cell[2]);
+            card.time = cell[3];
+            card.category = cell[4];
+            card.icon = cell[5];
+            card.cardDescription = cell[6];
+            card.rightText = cell[7];
+            card.rightMood = ToInt(cell[8]);
+            card.rightMoney = ToInt(cell[9]);
+            card.rightItem = cell[10];
+            card.nextIfRight = ToInt(cell[11]);
+            card.leftText = cell[12];
+            card.leftMood = ToInt(cell[13]);
+            card.leftMoney = ToInt(cell[14]);
+            card.leftItem = cell[15];
+            card.nextIfLeft = ToInt(cell[16]);
+            list.Add(card);
+        }
+        return list;
+    }
+
+    // An empty or bad cell counts as 0.
+    private int ToInt(string text)
+    {
+        int number;
+        int.TryParse(text, out number);
+        return number;
+    }
+
+    // The day starts with the first row of the sheet.
+    public int GetFirstCardID()
+    {
+        return cards[0].cardID;
+    }
+
     public CardData GetCard(int id)
     {
-        for (int i = 0; i < cards.Length; i++)
+        for (int i = 0; i < cards.Count; i++)
         {
             if (cards[i].cardID == id) return cards[i];
         }
         return null;
     }
 
-    // The scripted school day. right = true when the player swiped right.
+    // The branching comes from the sheet's nextIfRight and nextIfLeft columns.
     public int GetNextCardID(int id, bool right)
     {
-        // Morning and recess: everyone gets these in order.
-        if (id == 200) return 201;
-        else if (id == 201) return 202;
-        else if (id == 202) return 203;
-        else if (id == 203) return 204;
-
-        // After school: McDonald's with friends, or go home.
-        else if (id == 204 && right) return 210;
-        else if (id == 204 && !right) return 220;
-
-        // Branch 1: McDonald's > arcade > bubble tea
-        else if (id == 210) return 211;
-        else if (id == 211) return 299;
-
-        // Branch 2: home > fever > (home meds: got worse) > clinic
-        else if (id == 220) return 221;
-        else if (id == 221 && right) return 223;
-        else if (id == 221 && !right) return 222;
-        else if (id == 222) return 223;
-        else if (id == 223) return 299;
-
-        return -1; // -1 = the day is over
+        CardData card = GetCard(id);
+        if (card == null) return -1;
+        return right ? card.nextIfRight : card.nextIfLeft;
     }
 }
