@@ -709,7 +709,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &69691559
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1980,7 +1980,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &392983507
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2033,7 +2033,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4292733939
+      value: 4284555543
       objectReference: {fileID: 0}
     - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -4358,7 +4358,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &827571185
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5777,7 +5777,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cb75476f31360ce4bb95fd656886c381, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MetricsSender
-  endpointUrl: 
+  endpointUrl: http://localhost:8000/metrics
 --- !u!114 &1316541196
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5790,7 +5790,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1690d47f4fbb4dd4c9a91f9db988c880, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardDeck
-  sheetUrl: 
+  sheetUrl: https://docs.google.com/spreadsheets/d/1zb0WFn_H2a1lsjG6ll-NcnVUmiPPcVrlAAYT9hytmik/export?format=csv
 --- !u!114 &1316541197
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6602,7 +6602,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -10, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 650, y: 740}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1506236681
@@ -8925,6 +8925,10 @@ PrefabInstance:
     - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_fontColor.r
       value: 0.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 2879008097917640939, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4284555543
       objectReference: {fileID: 0}
     - target: {fileID: 6505797592988332726, guid: 1185074384cd88e458edef9bbc365fb1, type: 3}
       propertyPath: m_Pivot.x

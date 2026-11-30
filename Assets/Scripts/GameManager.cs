@@ -96,7 +96,7 @@ public class GameManager : MonoBehaviour
         }
 
         MetricEvent e = NewMetric("choice");
-        e.cardId = currentCard.cardID.ToString();
+        e.cardId = currentCard.cardName;   // readable on the dashboard, e.g. "RECESS"
         e.choice = right ? "right" : "left";
         e.category = money < 0 ? currentCard.category : "";
         e.amount = money < 0 ? -money : 0;

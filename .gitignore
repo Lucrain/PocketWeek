@@ -34,3 +34,5 @@ mono_crash.*
 .DS_Store
 Thumbs.db
 /_JadeBackup/
+/Backend/events.jsonl
+/Builds/
