@@ -1,13 +1,13 @@
 cardID,cardName,cardType,time,category,icon,cardDescription,rightText,rightMood,rightMoney,rightItem,nextIfRight,leftText,leftMood,leftMoney,leftItem,nextIfLeft
 200,NEW WEEK,0,MORNING,,shield,You budgeted $50 for the week. That's $10 a day.,,0,0,,201,,0,0,,201
-201,GETTING TO SCHOOL,1,MORNING,Transport,,School is 5km away and the weather is nice.,Take the bus $1,0,-1,Bus fare,202,Ride the bike,3,0,,202
+201,GETTING TO SCHOOL,1,MORNING,Transport,,School is 5km away and the weather is nice.,Take the bus,0,-1,Bus fare,202,Ride the bike,3,0,,202
 202,SEAWEED SHAKER FRIES,0,MORNING,,phone,Your friends: McDonald's after school? The new seaweed shaker fries are out!,,0,0,,203,,0,0,,203
-203,RECESS,1,RECESS,Food & Drinks,bowl,The bell rings. What should you eat today?,Chicken chop $5,3,-5,Chicken chop,204,Mixed rice $3,1,-3,Mixed rice,204
-204,AFTER SCHOOL,1,AFTER SCHOOL,Food & Drinks,tea,Classes are over. Your friends ask if you're joining them for McDonald's.,Join them $6,3,-6,McDonald's fries,210,Head home,-1,0,,220
-210,ARCADE,1,AFTER SCHOOL,Entertainment & Social,phone,After McDonald's - your friends want to play at the arcade.,Shooter $2,3,-2,Arcade shooter,211,Basketball $2,2,-2,Arcade basketball,211
-211,BUBBLE TEA DEAL,1,EVENING,Food & Drinks,tea,Bubble tea is cheaper if you buy 2. Your friends want to share.,Buy 2 $4,3,-4,Bubble tea x2,299,Skip it,-1,0,,299
-220,HOME TIME,1,AFTER SCHOOL,,phone,You tell your friends you'll join another day. What now?,Do chores +$3,-1,3,,221,Play games,3,0,,221
-221,FEELING FEVERISH,1,EVENING,Health,pill,You check your temperature: 37.9 degrees.,See a doctor,0,0,,223,Home meds $3,0,-3,Home meds,222
+203,RECESS,1,RECESS,Food & Drinks,bowl,The bell rings. What should you eat today?,Chicken chop,3,-5,Chicken chop,204,Mixed rice,1,-3,Mixed rice,204
+204,AFTER SCHOOL,1,AFTER SCHOOL,Food & Drinks,tea,Classes are over. Your friends ask if you're joining them for McDonald's.,Join them,3,-6,McDonald's fries,210,Head home,-1,0,,220
+210,ARCADE,1,AFTER SCHOOL,Entertainment & Social,phone,After McDonald's - your friends want to play at the arcade.,Shooter,3,-2,Arcade shooter,211,Basketball,2,-2,Arcade basketball,211
+211,BUBBLE TEA DEAL,1,EVENING,Food & Drinks,tea,Bubble tea is cheaper if you buy 2. Your friends want to share.,Buy 2,3,-4,Bubble tea x2,299,Skip it,-1,0,,299
+220,HOME TIME,1,AFTER SCHOOL,,phone,You tell your friends you'll join another day. What now?,Do chores,-1,3,,221,Play games,3,0,,221
+221,FEELING FEVERISH,1,EVENING,Health,pill,You check your temperature: 37.9 degrees.,See a doctor,0,0,,223,Home meds,0,-3,Home meds,222
 222,GOT WORSE,0,EVENING,,pill,You told your parents and rested - but you feel worse. You need the doctor too.,,-2,0,,223,,-2,0,,223
-223,AT THE CLINIC,1,EVENING,Health,clinic,The doctor asks if you have a CHAS card.,Show CHAS card $5,1,-5,Clinic with CHAS,299,Don't show it $30,-2,-30,Clinic visit,299
+223,AT THE CLINIC,1,EVENING,Health,clinic,The doctor asks if you have a CHAS card.,Show CHAS card,1,-5,Clinic with CHAS,299,Don't show it,-2,-30,Clinic visit,299
 299,END OF THE DAY,0,NIGHT,,shield,Let's see where your money went today.,,0,0,,-1,,0,0,,-1

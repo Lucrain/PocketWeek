@@ -24,6 +24,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Image moodPreview, moneyPreview;   // sit behind the fills
     [SerializeField] private Sprite gainSprite, lossSprite;
     [SerializeField] private TMP_Text moodText, moneyText, endText;
+    [SerializeField] private TMP_Text moodChange, moneyChange;   // the "+2" next to each bar while dragging
 
     [Header("Peel reward")]
     [SerializeField] private RectTransform peelSticker;
@@ -119,6 +120,24 @@ public class GameManager : MonoBehaviour
         int mood = right ? currentCard.rightMood : currentCard.leftMood;
         ShowPreview(moneyFill, moneyPreview, player.GetMoney(), money, 50f);
         ShowPreview(moodFill, moodPreview, player.GetMood(), mood, 100f);
+        ShowChange(moneyChange, money, "$");
+        ShowChange(moodChange, mood, "");
+    }
+
+    // Shows how much a choice adds or takes, e.g. "+3" in green or "-$5" in red.
+    private void ShowChange(TMP_Text label, int change, string unit)
+    {
+        label.gameObject.SetActive(change != 0);
+        if (change > 0)
+        {
+            label.text = "+" + unit + change;
+            label.color = new Color(0.31f, 0.85f, 0.61f);
+        }
+        else
+        {
+            label.text = "-" + unit + (-change);
+            label.color = new Color(1f, 0.35f, 0.43f);
+        }
     }
 
     public void CancelPreview()
@@ -148,10 +167,12 @@ public class GameManager : MonoBehaviour
     {
         moneyPreview.gameObject.SetActive(false);
         moodPreview.gameObject.SetActive(false);
+        moneyChange.gameObject.SetActive(false);
+        moodChange.gameObject.SetActive(false);
         moneyFill.fillAmount = player.GetMoney() / 50f;
         moodFill.fillAmount = player.GetMood() / 100f;
-        moneyText.text = "MONEY $" + player.GetMoney();
-        moodText.text = "MOOD " + player.GetMood();
+        moneyText.text = "$" + player.GetMoney();
+        moodText.text = player.GetMood().ToString();
     }
 
     // ---------- After the last card ----------
