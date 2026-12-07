@@ -1,7 +1,5 @@
 # Pocket Week – Jade Tam
 
-A short swipe-card game about a school day of spending choices (Money and Mood), made in Unity 6 for the MAGES game dev test.
-
 ## What's in this repo
 
 | Folder / file | What it is |
