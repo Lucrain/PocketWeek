@@ -28,6 +28,9 @@ It's in `JadeTam_TechnicalDemo_CodeScripts`.
 
 ## The code
 
-The scripts are in `JadeTam_TechnicalDemo_CodeScripts/Assets/Scripts`. The backend is in `JadeTam_TechnicalDemo_CodeScripts/Backend`: `local_server.py` is the local stand-in, and `lambda_function.py` and `deploy.ps1` are the AWS version with the same API.
+* **Game scripts:** `JadeTam_TechnicalDemo_CodeScripts/Assets/Scripts`
+* **Backend:** `JadeTam_TechnicalDemo_CodeScripts/Backend`
+  * `local_server.py` runs the metrics dashboard on your own computer, in place of AWS.
+  * `lambda_function.py` and `deploy.ps1` are the AWS version. The game sends its data the same way to both.
 
 To open the project, add the `JadeTam_TechnicalDemo_CodeScripts` folder in Unity Hub (Unity 6000.3.28f1) and open `Assets/Scenes/Main.unity`.
